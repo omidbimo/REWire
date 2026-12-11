@@ -2,7 +2,7 @@ from socket import inet_ntoa
 import logging
 log = logging.getLogger(__name__)
 
-from .rw_packet import Packet
+from .rw_packet import Packet, _reject_trailing_bytes, _split_prefix
 from .rw_enum import REnum
 from .cip_types import *
 
@@ -24,83 +24,88 @@ class CPFId(REnum):
 
 
 class SinZero(BYTES):
-    def __init__(self, value):
-        if isinstance(value, int):
-            value = value.to_bytes(length=8, byteorder='little')
-        super().__init__(value)
-
-    @classmethod
-    def dissect(cls, bstream):
-        return super().dissect(bstream, 8)
+    wire_size = 8
 
 
 class Revision(BYTES):
-    def __init__(self, value):
-        if isinstance(value, int):
-            value = value.to_bytes(length=2, byteorder='little')
-        super().__init__(value)
+    wire_size = 2
 
-    @classmethod
-    def dissect(cls, bstream):
-        return super().dissect(bstream, 2)
+
+class _CPFItemHeader(Packet):
+    _fields = (
+        ('type_id', UINT(0)),
+        ('length', UINT(0)),
+    )
 
 
 class CPFItem(Packet):
+    def __init_subclass__(cls):
+        super().__init_subclass__()
+        # Reuse the flat schema so callers keep their existing item attributes.
+        cls._payload_type = type(
+            f"_{cls.__name__}Payload",
+            (Packet,),
+            {"__module__": cls.__module__, "_fields": cls._fields[2:]},
+        )
+
+    def pack(self):
+        payload_type = self._payload_type
+        payload = payload_type(*(getattr(self, field.name) for field in payload_type._fields))
+        payload_data = payload.pack()
+        header = _CPFItemHeader(self.type_id, len(payload_data))
+        self.length = header.length
+        return header.pack() + payload_data
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        header, remaining = _CPFItemHeader.unpack_prefix(bstream)
+        item_type = _ITEM_TYPES.get(header.type_id)
+        if item_type is None:
+            raise ValueError(f"Unknown CPF item: 0x{header.type_id:04X}")
+        if not issubclass(item_type, cls):
+            raise ValueError(f"{cls.__name__}: unexpected CPF type 0x{header.type_id:04X}")
+        item_length = _CPFItemHeader.wire_size + header.length
+        if length is not None and length != item_length:
+            raise ValueError(f"{cls.__name__}: expected length {item_length}, got {length}")
+        payload_type = item_type._payload_type
+        payload, remaining = payload_type.unpack_prefix(remaining, length=header.length)
+        values = {field.name: getattr(payload, field.name) for field in payload_type._fields}
+        return item_type(type_id=header.type_id, length=header.length, **values), remaining
+
     @classmethod
     def dissect(cls, bstream):
-        type_id, _ = UINT.dissect(bstream) # Do not update bstream
-        item_type = None
-
-        if type_id == CPFId.NULL_ADDRESS:
-            item_type = NullAddressItem
-        elif type_id == CPFId.CIP_IDENTITY:
-            item_type = CIPIdentityItem
-        elif type_id == CPFId.CIP_SECURITY_INFORMATION:
-            item_type = CIPSecurityItem
-        elif type_id == CPFId.ETHERNETIP_CAPABILITY:
-            item_type = EtherNetIPCapabilityItem
-        elif type_id == CPFId.ETHERNETIP_USAGE:
-            item_type = EtherNetIPUsageItem
-        elif type_id == CPFId.CONNECTED_ADDRESS:
-            item_type = ConnectedAddressItem
-        elif type_id == CPFId.CONNECTED_DATA:
-            return ConnectedDataItem.dissect(bstream)
-        elif type_id == CPFId.UNCONNECTED_DATA:
-            return UnconnectedDataItem.dissect(bstream)
-        elif type_id == CPFId.LIST_SERVICES:
-            item_type = ListServicesItem
-        elif type_id == CPFId.SOCKADDR_INFO_O2T:
-            item_type = SockaddrInfoItem
-        elif type_id == CPFId.SOCKADDR_INFO_T2O:
-            item_type = SockaddrInfoItem
-        elif type_id == CPFId.SEQUENCED_ADDRESS:
-            item_type = SequencedAddressItem
-        elif type_id == CPFId.DTLS_UNCONNECTED_MESSAGE:
-            item_type = DTLSUnconnectedMessageItem
-        else:
-            raise Exception(f"Unknown CPF item: 0x{type_id:X}")
-        # Don't call the item_type.dissect(). this will recall the super.dissect which is this
-        # method and leads to recursion. The only way to avoid recursion is to call the CPFItem's super
-        # and pass the cls explicitly
-        return super(CPFItem, item_type).dissect(bstream)
+        return cls.unpack_prefix(bstream)
 
 
 class CPF(ARRAY):
     def __init__(self, items=None):
-        items = items or []
         super().__init__(dtype=CPFItem, items=items)
 
     def pack(self):
-        return UINT(len(self)).pack() + self.pack()
+        return UINT(len(self)).pack() + super().pack()
 
     @classmethod
     def unpack(cls, bstream):
-        return super().unpack(bstream, CPFItem)
+        value, remaining = cls.unpack_prefix(bstream)
+        _reject_trailing_bytes(remaining, cls)
+        return value
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        item_count, data = UINT.unpack_prefix(data)
+        items = []
+        for _ in range(item_count):
+            item, data = CPFItem.unpack_prefix(data)
+            items.append(item)
+        if length is None:
+            return cls(items), data
+        _reject_trailing_bytes(data, cls)
+        return cls(items), remaining
 
     @classmethod
     def dissect(cls, bstream):
-        item_count, bstream = UINT.dissect(bstream)
-        return super().dissect(bstream, CPFItem, item_count)
+        return cls.unpack_prefix(bstream)
 
     def get_item(self, item_id):
         return next((item for item in self if item.type_id == item_id), None)
@@ -137,28 +142,12 @@ class UnconnectedDataItem(CPFItem):
         ('data', BYTES()),
         )
 
-    @classmethod
-    def dissect(cls, bstream):
-        type_id, bstream = UINT.dissect(bstream)
-        length, bstream = UINT.dissect(bstream)
-        value, bstream = BYTES.dissect(bstream, length)
-        return cls(length=length, data=value), bstream
-
-
 class ConnectedDataItem(CPFItem):
     _fields = (
         ('type_id', UINT(CPFId.CONNECTED_DATA)),
         ('length', UINT(0)),
         ('data', BYTES()),
         )
-
-    @classmethod
-    def dissect(cls, bstream):
-        type_id, bstream = UINT.dissect(bstream)
-        length, bstream = UINT.dissect(bstream)
-        value, bstream = BYTES.dissect(bstream, length)
-        return cls(length=length, data=value), bstream
-
 
 class ListServicesItem(CPFItem):
     _fields = (
@@ -366,3 +355,20 @@ class DTLSUnconnectedMessageItem(CPFItem):
         ('status', UDINT(0)),
         ('unconnected_message', BYTES()),
         )
+
+
+_ITEM_TYPES = {
+    CPFId.NULL_ADDRESS: NullAddressItem,
+    CPFId.CIP_IDENTITY: CIPIdentityItem,
+    CPFId.CIP_SECURITY_INFORMATION: CIPSecurityItem,
+    CPFId.ETHERNETIP_CAPABILITY: EtherNetIPCapabilityItem,
+    CPFId.ETHERNETIP_USAGE: EtherNetIPUsageItem,
+    CPFId.CONNECTED_ADDRESS: ConnectedAddressItem,
+    CPFId.CONNECTED_DATA: ConnectedDataItem,
+    CPFId.UNCONNECTED_DATA: UnconnectedDataItem,
+    CPFId.LIST_SERVICES: ListServicesItem,
+    CPFId.SOCKADDR_INFO_O2T: SockaddrInfoItem,
+    CPFId.SOCKADDR_INFO_T2O: SockaddrInfoItem,
+    CPFId.SEQUENCED_ADDRESS: SequencedAddressItem,
+    CPFId.DTLS_UNCONNECTED_MESSAGE: DTLSUnconnectedMessageItem,
+}

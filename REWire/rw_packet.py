@@ -57,6 +57,11 @@ class Field:
 
 
 def _split_prefix(data, length):
+    """Return the requested byte prefix and the rest of the input.
+
+    A length of None consumes the entire input. Raise ValueError if
+    length is negative or exceeds the available bytes.
+    """
     if length is None:
         return data, data[len(data):]
     if length < 0 or length > len(data):
@@ -138,8 +143,8 @@ class Packet(metaclass=MetaPacket):
         return value, remaining
 
     @classmethod
-    def unpack(cls, bstream, *, length=None):
-        value, remaining = cls.unpack_prefix(bstream, length=length)
+    def unpack(cls, bstream):
+        value, remaining = cls.unpack_prefix(bstream)
         _reject_trailing_bytes(remaining, cls)
         return value
 

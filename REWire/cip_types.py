@@ -105,8 +105,8 @@ class CIPInt(int):
         return cls.unpack_prefix(bstream)
 
     @classmethod
-    def unpack(cls, bstream, *, length=None, byte_order="little"):
-        value, remaining = cls.unpack_prefix(bstream, length=length, byte_order=byte_order)
+    def unpack(cls, bstream, *, byte_order="little"):
+        value, remaining = cls.unpack_prefix(bstream, byte_order=byte_order)
         _reject_trailing_bytes(remaining, cls)
         return value
 
@@ -355,8 +355,8 @@ class BYTES(bytearray):
         return bytes(self)
 
     @classmethod
-    def unpack(cls, bstream, *, length=None):
-        value, remaining = cls.unpack_prefix(bstream, length=length)
+    def unpack(cls, bstream):
+        value, remaining = cls.unpack_prefix(bstream)
         _reject_trailing_bytes(remaining, cls)
         return value
 

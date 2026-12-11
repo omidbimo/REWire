@@ -30,93 +30,130 @@
 """
 
 import copy
-import logging
-logger = logging.getLogger(__name__)
+from dataclasses import dataclass
 
-__all__ = [ "Packet" ]
+__all__ = ["Field", "Packet"]
+
+
+@dataclass(frozen=True)
+class Field:
+    name: str
+    dtype: type
+    default: object
+    byte_order: str | None = None
+
+    def __post_init__(self):
+        if self.byte_order is not None:
+            if self.byte_order not in ("little", "big"):
+                raise ValueError(f"{self.name}: invalid byte order {self.byte_order!r}")
+            if not getattr(self.dtype, "supports_byte_order", False):
+                raise ValueError(f"{self.name}: {self.dtype.__name__} has no byte order")
+
+    def coerce(self, value):
+        return value if isinstance(value, self.dtype) else self.dtype(value)
+
+    def options(self):
+        return {} if self.byte_order is None else {"byte_order": self.byte_order}
+
+
+def _split_prefix(data, length):
+    if length is None:
+        return data, data[len(data):]
+    if length < 0 or length > len(data):
+        raise ValueError(f"Invalid wire length {length} for {len(data)} available bytes")
+    return data[:length], data[length:]
+
+
+def _reject_trailing_bytes(remaining, dtype):
+    if remaining:
+        raise ValueError(f"{dtype.__name__}: {len(remaining)} trailing bytes")
+
 
 class MetaPacket(type):
     def __new__(cls, name, bases, dict):
-        new_ = super().__new__(cls, name, bases, dict)
-        fields_ = getattr(new_, "_fields", None)
+        fields = dict.get("_fields")
+        if fields is not None:
+            fields = tuple(field if isinstance(field, Field) else
+                           Field(field[0], type(field[1]), field[1]) for field in fields)
+            names = tuple(field.name for field in fields)
+            if len(set(names)) != len(names):
+                raise TypeError(f"{name}: duplicate field names")
+            dict["_fields"] = fields
+            inherited = {field.name for base in bases for field in getattr(base, "_fields", ())}
+            if "__slots__" not in dict:
+                dict["__slots__"] = tuple(key for key in names if key not in inherited)
+            sizes = [getattr(field.dtype, "wire_size", None) for field in fields]
+            dict["wire_size"] = None if None in sizes else sum(sizes)
+        return super().__new__(cls, name, bases, dict)
 
-        if fields_ is not None:
-            dict["__slots__"] = [attr_name for attr_name, default in fields_]
-            new_ = super().__new__(cls, name, bases, dict)
-
-        return new_
 
 class Packet(metaclass=MetaPacket):
     __slots__ = ()
+    _fields = ()
 
     def __init__(self, *args, **kwargs):
-        fields_ = getattr(self, "_fields", None)
-
-        # setting the default values
-        for attr_name, default in fields_:
-            setattr(self, attr_name, copy.deepcopy(default))
-
-        for index, arg in enumerate(args):
-            attr_name = fields_[index][0]
-            attr_type = type(fields_[index][1])
-            if isinstance(arg, attr_type):
-                setattr(self, attr_name, arg)
+        if len(args) > len(self._fields):
+            raise TypeError(f"{type(self).__name__}: too many positional arguments")
+        for index, field in enumerate(self._fields):
+            if index < len(args):
+                if field.name in kwargs:
+                    raise TypeError(f"Multiple values for {field.name!r}")
+                value = args[index]
+            elif field.name in kwargs:
+                value = kwargs.pop(field.name)
             else:
-                setattr(self, attr_name, attr_type(arg))
-
-        for attr_name, attr_value in kwargs.items():
-            default = next((default for name, default in fields_ if name == attr_name), None)
-            attr_type = type(default)
-            if isinstance(attr_value, attr_type):
-                setattr(self, attr_name, attr_value)
-            else:
-                setattr(self, attr_name, attr_type(attr_value))
+                value = copy.deepcopy(field.default)
+            setattr(self, field.name, field.coerce(value))
+        if kwargs:
+            raise TypeError(f"Unknown field {next(iter(kwargs))!r}")
 
     def pack(self):
-        packed = bytes()
-        for attr_name in self.__slots__:
-            attr = getattr(self, attr_name)
-            #logger.debug("Packing {}.{} {}({})".format(self.__class__.__name__, attr_name, type(attr), attr))
-
-            if isinstance(attr, bytearray) or isinstance(attr, bytes):
-                packed += attr
-                continue
-            packed += attr.pack()
-        return packed
+        packed_fields = []
+        for field in self._fields:
+            value = field.coerce(getattr(self, field.name))
+            if isinstance(value, (bytes, bytearray)) and not hasattr(value, "pack"):
+                packed_fields.append(value)
+            else:
+                packed_fields.append(value.pack(**field.options()))
+        return b"".join(packed_fields)
 
     @classmethod
     def dissect(cls, bstream):
         new_instance = cls()
-
-        for attr_name in cls.__slots__:
-            attr = getattr(new_instance, attr_name)
-            logger.debug(f"Unpack {type(attr)} '{attr_name}'")
-
-            attr, bstream = attr.dissect(bstream)
-            setattr(new_instance, attr_name, attr)
-
+        for field in cls._fields:
+            decode = getattr(field.dtype, "unpack_prefix", None)
+            if decode is None:
+                decode = field.dtype.dissect
+            value, bstream = decode(bstream, **field.options())
+            setattr(new_instance, field.name, value)
         return new_instance, bstream
 
     @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        logger.debug(f"Unpack {cls}")
-        instance, bstream = cls.dissect(bstream)
+    def unpack_prefix(cls, bstream, *, length=None):
+        if length is None:
+            return cls.dissect(bstream)
+        data, remaining = _split_prefix(bstream, length)
+        value, unused = cls.dissect(data)
+        _reject_trailing_bytes(unused, cls)
+        return value, remaining
 
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(f"{len(bstream)} bytes Excess data in bstream! {cls.__class__.__name__}")
-        return instance
+    @classmethod
+    def unpack(cls, bstream, *, length=None):
+        value, remaining = cls.unpack_prefix(bstream, length=length)
+        _reject_trailing_bytes(remaining, cls)
+        return value
 
     def __len__(self):
-        return sum(len(getattr(self, attr_name)) for attr_name in self.__slots__)
+        return sum(len(getattr(self, field.name)) for field in self._fields)
 
     def __repr__(self):
         return "{}({})".format(self.__class__.__name__,
-            ", ".join(str(getattr(self, attr_name, None))
-            for attr_name in self.__slots__)
+            ", ".join(str(getattr(self, field.name, None))
+            for field in self._fields)
             )
 
     def __str__(self):
         return "{}(\n    {})".format(self.__class__.__name__,
-            "\n    ".join(attr_name + "=" + str(getattr(self, attr_name, None))
-            for attr_name in self.__slots__)
+            "\n    ".join(attr_name + "=" + str(getattr(self, field.name, None))
+            for field in self._fields)
             )

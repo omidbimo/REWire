@@ -4,7 +4,7 @@ import random
 import logging
 
 from .rw_enum import REnum
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from .cip_types import *
 from .rw_socket import RWSocket, RW_TCPSocket, RW_TLSSocket, TCP, UDP
 from .exceptions import EncapsulationStatus, EncapsulationError
@@ -33,32 +33,37 @@ class EncapsulationCommands(REnum):
 
 
 class SenderContext(BYTES):
-    def __init__(self, value):
-        if isinstance(value, int):
-            value = value.to_bytes(length=8, byteorder='little')
-        super().__init__(value)
-
-    @classmethod
-    def dissect(cls, bstream):
-        return super().dissect(bstream, 8)
+    wire_size = 8
 
 
 class EncapsulationHeader(Packet):
     _fields = (
-        ("command",         UINT(0)),
-        ("length",          UINT(0)),
-        ("session_handle",  UDINT(0)),
-        ("status",          UDINT(0)),
-        ("sender_context",  SenderContext(0)),
-        ("options",         UDINT(0)),
-        )
+        Field("command", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+    )
 
 
 class EncapsulationPacket(Packet):
     _fields = (
-        ('encap_header', EncapsulationHeader()),
-        ("encap_data",   SenderContext(0)),
-        )
+        Field("encap_header", EncapsulationHeader, default=EncapsulationHeader()),
+        Field("encap_data", BYTES, default=b""),
+    )
+
+    def pack(self):
+        payload = BYTES(self.encap_data).pack()
+        header = self.encap_header
+        header.length = UINT(len(payload))
+        return header.pack() + payload
+
+    @classmethod
+    def dissect(cls, bstream):
+        header, remaining = EncapsulationHeader.unpack_prefix(bstream)
+        payload, remaining = BYTES.unpack_prefix(remaining, length=header.length)
+        return cls(header, payload), remaining
 
 
 class NOP(Packet):

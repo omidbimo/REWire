@@ -141,7 +141,7 @@ class CreateRequest(Packet):
         )
 
     def __init__(self, instance_name, encoding):
-        self.instance_name = STRINGI(instance_name)
+        self.instance_name = STRINGI([instance_name])
         self.encoding = USINT(encoding)
 
 
@@ -275,6 +275,7 @@ class Object0x0037(CIPObjectCommon):
             transfer_session.fragment_data = rsp.file_data
 
         elif transfer_session.service_id == self.services.INITIATE_DOWNLOAD:
+            print(type(transfer_session.file_name), transfer_session.file_name)
             req_data = InitiateDownloadRequest(transfer_session.file_size,
                             transfer_session.file_format_version,
                             transfer_session.file_revision,
@@ -330,7 +331,7 @@ class Object0x0037(CIPObjectCommon):
         transfer_session = FileTransferContext()
         transfer_session.service_id          = self.services.INITIATE_DOWNLOAD
         transfer_session.instance_id         = instance_id
-        transfer_session.file_name           = file_name
+        transfer_session.file_name           = STRINGI([STRINGI.Entry(file_name)])
         transfer_session.file_size           = len(file_data)
         transfer_session.file_data           = bytes(file_data, "utf-8")
         transfer_session.file_format_version = file_format_version
@@ -375,8 +376,9 @@ class Object0x0037(CIPObjectCommon):
             assert(transfer_session.response_transfer_number == transfer_session.transfer_number)
 
     def create(self, instance_name, encoding=0):
+        print(CreateRequest(STRINGI.Entry(instance_name), encoding).pack())
         service_data = self.client.cip_service(self.services.CREATE,
-            self.class_id, 0, data=CreateRequest(instance_name, encoding).pack()
+            self.class_id, 0, data=CreateRequest(STRINGI.Entry(instance_name), encoding).pack()
             )
         rsp = CreateResponse().unpack(service_data)
         return rsp.instance_number, rsp.invocation_method

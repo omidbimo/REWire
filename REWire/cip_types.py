@@ -2,7 +2,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from .rw_enum import REnum
-from .rw_packet import Packet
+from .rw_packet import Packet, _split_prefix, _reject_trailing_bytes
 
 __all__ = [
     "SINT",
@@ -41,83 +41,6 @@ __all__ = [
     "PaddedEPATH",
     "RequestPath",
 ]
-
-class Dissect:
-    def sint(bstream):
-        return ( bstream[0], bstream[1:] )
-
-    def usint(bstream):
-        return ( bstream[0], bstream[1:] )
-
-    def int(bstream):
-        return int.from_bytes(bstream[0:2], byteorder="little"), bstream[2:]
-
-    def uint(bstream):
-        return int.from_bytes(bstream[0:2], byteorder="little"), bstream[2:]
-
-    def dint(bstream):
-        return int.from_bytes(bstream[0:4], byteorder="little"), bstream[4:]
-
-    def udint(bstream):
-        return int.from_bytes(bstream[0:4], byteorder="little"), bstream[4:]
-
-    def ulint(bstream):
-        return int.from_bytes(bstream[0:8], byteorder="little"), bstream[8:]
-
-    def bool(bstream):
-        return ( bstream[0], bstream[1:] )
-
-    def byte(bstream):
-        return ( bstream[0], bstream[1:] )
-
-    def word(bstream):
-        return int.from_bytes(bstream[0:2], byteorder="little"), bstream[2:]
-
-    def dword(bstream):
-        return int.from_bytes(bstream[0:4], byteorder="little"), bstream[4:]
-
-    def str(n, bstream):
-        return bstream[0:n].decode(encoding="utf-8"), bstream[n:]
-
-    def bytes(n, bstream):
-        return ( unpack_from("{}B".format(n), buf, 0), buf[calcsize("{}B".format(n)):] )
-
-class Pack:
-    def sint(val):
-        return val.to_bytes(1, byteorder="little")
-
-    def usint(val):
-        return val.to_bytes(1, byteorder="little")
-
-    def int(val):
-        return val.to_bytes(2, byteorder="little")
-
-    def uint(val):
-        return val.to_bytes(2, byteorder="little")
-
-    def dint(val):
-        return val.to_bytes(4, byteorder="little")
-
-    def udint(val):
-        return val.to_bytes(4, byteorder="little")
-
-    def ulint(val):
-        return val.to_bytes(8, byteorder="little")
-
-    def bool(val):
-        return val.to_bytes(1)
-
-    def byte(val):
-        return val.to_bytes(1)
-
-    def word(val):
-        return val.to_bytes(2, byteorder="little")
-
-    def dword(val):
-        return val.to_bytes(4, byteorder="little")
-
-    def str(string):
-        return pack("{}s".format(len(string)), string)
 
 class CIPDataTypeId(REnum):
     UTIME         = 0xC0
@@ -162,29 +85,30 @@ class CIPInt(int):
             raise ValueError(f"CIP type value {value} out of range [{cls._min}, {cls._max}]")
         return super().__new__(cls, value)
 
-    @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        """
-        Unpack bytes from bstream and convert them to the specified data format
-        Returns the unpacked data
-        """
-        value, bstream = cls.dissect(bstream)
+    def __init_subclass__(cls):
+        super().__init_subclass__()
+        cls.wire_size = cls._len
+        cls.supports_byte_order = cls._len > 1
 
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(
-                f"Excess data in bstream! {cls.__name__} unpack requires a bstream of exactly {cls._len} bytes"
-                f"but got {cls._len+len(bstream)} byte(s)."
-            )
+    def pack(self, *, byte_order="little"):
+        return self.to_bytes(self._len, byte_order, signed=self._min < 0)
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None, byte_order="little"):
+        if length is not None and length != cls._len:
+            raise ValueError(f"{cls.__name__}: expected length {cls._len}, got {length}")
+        data, remaining = _split_prefix(bstream, cls._len)
+        return cls(int.from_bytes(data, byte_order, signed=cls._min < 0)), remaining
+
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
+
+    @classmethod
+    def unpack(cls, bstream, *, length=None, byte_order="little"):
+        value, remaining = cls.unpack_prefix(bstream, length=length, byte_order=byte_order)
+        _reject_trailing_bytes(remaining, cls)
         return value
-
-    @classmethod
-    def check_min_len(cls, bstream):
-        if len(bstream) < cls._len:
-            raise Exception(
-                f"Not enough data to unpack! {cls.__class__.__name__} dissect requires a bstream of exactly {cls._len}"
-                f"bytes. {len(bstream)} bytes given."
-            )
-
 
     def __add__(self, other):
         if not isinstance(other, type(self)) and not isinstance(other, int):
@@ -218,15 +142,6 @@ class SINT(CIPInt):
     _max = 127
     _len = 1
 
-    def pack(self):
-        return Pack.sint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.sint(bstream)
-        return cls(value), bstream
-
 
 class INT(CIPInt):
     _id = CIPDataTypeId.INT
@@ -234,30 +149,12 @@ class INT(CIPInt):
     _max = 32767
     _len = 2
 
-    def pack(self):
-        return Pack.int(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.int(bstream)
-        return cls(value), bstream
-
 
 class DINT(CIPInt):
     _id = CIPDataTypeId.DINT
     _min = -2147483648
     _max = 2147483647
     _len = 4
-
-    def pack(self):
-        return Pack.dint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.dint(bstream)
-        return cls(value), bstream
 
 
 class LINT(CIPInt):
@@ -267,30 +164,12 @@ class LINT(CIPInt):
     _max = 9223372036854775807
     _len = 8
 
-    def pack(self):
-        return  Pack.lint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.lint(bstream)
-        return cls(value), bstream
-
 
 class USINT(CIPInt):
     _id = CIPDataTypeId.USINT
     _min = 0
     _max = 255
     _len = 1
-
-    def pack(self):
-        return  Pack.usint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.usint(bstream)
-        return cls(value), bstream
 
 
 class BOOL(USINT):
@@ -306,15 +185,6 @@ class UINT(CIPInt):
     _max = 65535
     _len = 2
 
-    def pack(self):
-        return  Pack.uint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.uint(bstream)
-        return cls(value), bstream
-
 
 class UDINT(CIPInt):
     _id = CIPDataTypeId.UDINT
@@ -322,30 +192,12 @@ class UDINT(CIPInt):
     _max = 4294967295
     _len = 4
 
-    def pack(self):
-        return  Pack.udint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.udint(bstream)
-        return cls(value), bstream
-
 
 class ULINT(CIPInt):
     _id = CIPDataTypeId.ULINT
     _min = 0
     _max = 18446744073709551615
     _len = 8
-
-    def pack(self):
-        return Pack.ulint(self)
-
-    @classmethod
-    def dissect(cls, bstream):
-        cls.check_min_len(bstream)
-        value, bstream = Dissect.ulint(bstream)
-        return cls(value), bstream
 
 
 class BYTE(USINT):
@@ -468,41 +320,60 @@ class ARRAY(list):
 
 
 class BYTES(bytearray):
-    def __init__(self, value=bytearray(), length=None):
+    wire_size = None
+
+    def __init__(self, value=0, length=None):
+        length = self._resolve_length(length)
+        if not isinstance(value, (bytes, bytearray)) and hasattr(value, "pack"):
+            value = value.pack()
         if isinstance(value, int):
             if length is None:
-                value = value.to_bytes(length=(value.bit_length() + 7) // 8, byteorder="little")
-            else:
-                value = value.to_bytes(length, byteorder="little")
-        elif length is not None:
+                length = (value.bit_length() + 7) // 8
+            value = value.to_bytes(length, byteorder="little")
+        elif self.wire_size is None and length is not None:
             value = value[:length]
         if isinstance(value, str):
-            super().__init__(value, encoding='ascii')
+            super().__init__(value, encoding="ascii")
         else:
             super().__init__(value)
-
-    def pack(self):
-        return self
+        self._validate_size()
 
     @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        """
-        Unpack bytes from bstream and convert them to the specified data format
-        Returns the unpacked data
-        """
-        value, bstream = cls.dissect(bstream)
+    def _resolve_length(cls, length):
+        if cls.wire_size is None:
+            return length
+        if length is not None and length != cls.wire_size:
+            raise ValueError(f"{cls.__name__}: expected length {cls.wire_size}, got {length}")
+        return cls.wire_size
 
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(
-                f"Excess data in bstream! {cls.__name__} unpack requires a bstream of exactly {cls._len} bytes but got {cls._len+len(bstream)} byte(s)."
-            )
+    def _validate_size(self):
+        if self.wire_size is not None and len(self) != self.wire_size:
+            raise ValueError(f"{type(self).__name__} requires exactly {self.wire_size} bytes")
+
+    def pack(self):
+        self._validate_size()
+        return bytes(self)
+
+    @classmethod
+    def unpack(cls, bstream, *, length=None):
+        value, remaining = cls.unpack_prefix(bstream, length=length)
+        _reject_trailing_bytes(remaining, cls)
         return value
 
     @classmethod
-    def dissect(cls, bstream, length=None):
+    def unpack_prefix(cls, bstream, *, length=None):
+        length = cls._resolve_length(length)
         if length is None:
-            length = len(bstream)
-        return cls(bstream[:length]), bstream[length:]
+            return cls.dissect(bstream)
+        data, remaining = _split_prefix(bstream, length)
+        value, unused = cls.dissect(data)
+        _reject_trailing_bytes(unused, cls)
+        return value, remaining
+
+    @classmethod
+    def dissect(cls, bstream, length=None):
+        data, remaining = _split_prefix(bstream, cls._resolve_length(length))
+        return cls(data), remaining
 
 
 class STRING(BYTES):
@@ -512,23 +383,6 @@ class STRING(BYTES):
         #if isinstance(value, str):
         #    value = value.to_bytes(byteorder="little")
         super().__init__(value)
-
-    def pack(self):
-        return self
-
-    @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        """
-        Unpack bytes from bstream and convert them to the specified data format
-        Returns the unpacked data
-        """
-        value, bstream = cls.dissect(bstream)
-
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(
-                f"Excess data in bstream! {cls.__name__} unpack requires a bstream of exactly {cls._len} bytes but got {cls._len+len(bstream)} byte(s)."
-            )
-        return value
 
     @classmethod
     def dissect(cls, bstream):

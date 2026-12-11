@@ -36,22 +36,39 @@ class ObjectList(Packet):
     _fields = (
         Field("number", UINT, default=0),
         Field("classes", ARRAY, default=ARRAY(dtype=UINT)),
-        )
+    )
+
+    def __init__(self, number=0, classes=()):
+        if not isinstance(classes, ARRAY) or classes.dtype is not UINT:
+            classes = ARRAY(dtype=UINT, items=[UINT(item) for item in classes])
+        super().__init__(number, classes)
+
+    def pack(self):
+        items = self.classes
+        if not isinstance(items, ARRAY) or items.dtype is not UINT:
+            items = ARRAY(dtype=UINT, items=[UINT(item) for item in items])
+        count = UINT(len(items))
+        data = items.pack()
+        self.number = count
+        return count.pack() + data
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        count, remaining = UINT.unpack_prefix(bstream)
+        size = UINT.wire_size * (1 + count)
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+
+        items = ARRAY(dtype=UINT)
+        for _ in range(count):
+            item, remaining = UINT.unpack_prefix(remaining)
+            items.append(item)
+        return cls(count, items), remaining
 
     @classmethod
     def dissect(cls, bstream):
-        classes = ARRAY(dtype=UINT)
-        number, bstream = Packet.dissect.uint(bstream)
-        for _ in range(number):
-            class_id, bstream = UINT.dissect(bstream)
-            classes += UINT(class_id)
-        return classes, bstream
+        return cls.unpack_prefix(bstream)
 
-    #def __str__(self):
-    #    return "\n".join(("Instance Id.: {}\n".format(entry.instance_id) +
-    #                      "    Instance name: \"{}\"\n".format(entry.instance_name) +
-    #                      "    File name: \"{}\"".format(entry.file_name))
-    #                      for entry in self._entries)
 
 class Object0x0002(CIPObjectCommon):
     class_id = 0x02

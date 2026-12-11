@@ -168,7 +168,38 @@ class ServiceList(Packet):
     _fields = (
         Field("number_of_services", UINT, default=0),
         Field("services", ARRAY, default=ARRAY(dtype=UINT)),
-        )
+    )
+
+    def __init__(self, number_of_services=0, services=()):
+        if not isinstance(services, ARRAY) or services.dtype is not UINT:
+            services = ARRAY(dtype=UINT, items=[UINT(item) for item in services])
+        super().__init__(number_of_services, services)
+
+    def pack(self):
+        items = self.services
+        if not isinstance(items, ARRAY) or items.dtype is not UINT:
+            items = ARRAY(dtype=UINT, items=[UINT(item) for item in items])
+        count = UINT(len(items))
+        data = items.pack()
+        self.number_of_services = count
+        return count.pack() + data
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        count, remaining = UINT.unpack_prefix(bstream)
+        size = UINT.wire_size * (1 + count)
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+
+        items = ARRAY(dtype=UINT)
+        for _ in range(count):
+            item, remaining = UINT.unpack_prefix(remaining)
+            items.append(item)
+        return cls(count, items), remaining
+
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
 
 
 class Revision(Packet):

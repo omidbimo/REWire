@@ -68,154 +68,143 @@ class EncapsulationPacket(Packet):
 
 class NOP(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.NOP)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.NOP),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
         )
 
 
 class ListServicesRequest(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.LIST_SERVICES)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.LIST_SERVICES),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
         )
 
 
 class ListServicesResponse(Packet):
     _fields = (
-        ("command",             UINT(0)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ('encap_data',          BYTES()),
+        Field("command", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("encap_data", BYTES, default=b""),
         )
 
 
 class ListIdentityRequest(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.LIST_IDENTITY)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.LIST_IDENTITY),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=500),
+        Field("options", UDINT, default=0),
         )
-
-    def __init__(self, max_delay_ms=500):
-        super().__init__(sender_context=SenderContext(max_delay_ms))
-
 
 class ListIdentityResponse(Packet):
     _fields = (
-        ("command",             UINT(0)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ('encap_data',          BYTES()),
+        Field("command", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("encap_data", BYTES, default=b""),
         )
 
 
 class ListInterfacesRequest(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.LIST_INTERFACES)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.LIST_INTERFACES),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
         )
 
 
 class ListInterfacesResponse(Packet):
     _fields = (
-        ("command",             UINT(0)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ('encap_data',          BYTES()),
+        Field("command", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("encap_data", BYTES, default=b""),
         )
 
 
 class RegisterSessionRequest(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.REGISTER_SESSION)),
-        ("length",              UINT(4)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ("protocol_version",    UINT(1)),
-        ("option_flags",        UINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.REGISTER_SESSION),
+        Field("length", UINT, default=4),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("protocol_version", UINT, default=1),
+        Field("option_flags", UINT, default=0),
         )
-
-    def __init__(self, sender_context=0):
-        super().__init__(sender_context=SenderContext(sender_context))
-
 
 class RegisterSessionResponse(Packet):
     _fields = (
-        ("command",             UINT(0)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ('protocol_version',    UINT(0)),
-        ('option_flags',        UINT(0)),
+        Field("command", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("protocol_version", UINT, default=0),
+        Field("option_flags", UINT, default=0),
         )
 
 
 class UnregisterSessionRequest(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.UNREGISTER_SESSION)),
-        ("length",              UINT(0)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
+        Field("command", UINT, default=EncapsulationCommands.UNREGISTER_SESSION),
+        Field("length", UINT, default=0),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
         )
-
-    def __init__(self, session_handle):
-        super().__init__(session_handle=session_handle)
 
 class SendRRData(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.SEND_RR_DATA)),
-        ("length",              UINT(6)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ("interface_handle",    UDINT(0)), # Shall be zero when encapsulating CIP
-        ("timeout",             UINT(0)),
-        ("encapsulated_packet", BYTES()),
+        Field("command", UINT, default=EncapsulationCommands.SEND_RR_DATA),
+        Field("length", UINT, default=6),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("interface_handle", UDINT, default=0), # Shall be zero when encapsulating CIP
+        Field("timeout", UINT, default=0),
+        Field("encapsulated_packet", BYTES, default=b""),
         )
 
 
 class SendUnitData(Packet):
     _fields = (
-        ("command",             UINT(EncapsulationCommands.SEND_UNIT_DATA)),
-        ("length",              UINT(16)),
-        ("session_handle",      UDINT(0)),
-        ("status",              UDINT(0)),
-        ("sender_context",      SenderContext(0)),
-        ("options",             UDINT(0)),
-        ("interface_handle",    UDINT(0)),
-        ("timeout",             UINT(0)),
-        ("encapsulated_packet", BYTES()),
+        Field("command", UINT, default=EncapsulationCommands.SEND_UNIT_DATA),
+        Field("length", UINT, default=16),
+        Field("session_handle", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("sender_context", SenderContext, default=0),
+        Field("options", UDINT, default=0),
+        Field("interface_handle", UDINT, default=0),
+        Field("timeout", UINT, default=0),
+        Field("encapsulated_packet", BYTES, default=b""),
         )
 
 
@@ -473,7 +462,7 @@ def list_identity(socket_: RWSocket, max_delay_ms=500):
     except:
         pass
 
-    req = ListIdentityRequest(max_delay_ms).pack()
+    req = ListIdentityRequest(sender_context=max_delay_ms).pack()
 
     socket_.send(req)
     t_send = time()
@@ -532,7 +521,7 @@ def register_session(socket_: RWSocket):
 
 
 def unregister_session(socket_, session_handle):
-    req = UnregisterSessionRequest(session_handle=session_handle,)
+    req = UnregisterSessionRequest(session_handle=session_handle)
     socket_.send(req.pack())
     logger.info(f"Session 0x{session_handle:08X} closed.")
 

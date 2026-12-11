@@ -1,4 +1,4 @@
-from time import time, sleep, asctime
+from time import time, sleep, asctime, monotonic
 from typing import Literal, Tuple, Annotated
 import random
 import logging
@@ -321,6 +321,38 @@ class EncapSession():
     0x0070    SendUnitData            TCP[TLS]              required
     """
 
+def _receive_frames(socket_: RWSocket, timeout):
+    """Yield complete encapsulation frames, retaining unread stream bytes."""
+    if not isinstance(socket_, RW_TCPSocket):
+        yield from socket_.receive(timeout)
+        return
+
+    deadline = monotonic() + timeout
+    pending, peer, timestamp = getattr(socket_, "_encapsulation_pending", (bytearray(), None, None))
+    header_size = EncapsulationHeader.wire_size
+    first_read = True
+    while True:
+        while len(pending) >= header_size:
+            header = EncapsulationHeader.unpack(pending[:header_size])
+            frame_size = header_size + header.length
+            if len(pending) < frame_size:
+                break
+            frame = bytes(pending[:frame_size])
+            del pending[:frame_size]
+            yield frame, peer, timestamp
+
+        remaining = deadline - monotonic()
+        if remaining <= 0 and not first_read:
+            return
+        first_read = False
+        chunks = socket_.receive(max(0, remaining))
+        if not chunks:
+            return
+        for data, peer, timestamp in chunks:
+            pending.extend(data)
+        socket_._encapsulation_pending = pending, peer, timestamp
+
+
 def reset_encapsulation_inactivity(socket_: RWSocket):
     # Reset the encapsulation session inactivity timeout
 
@@ -343,13 +375,15 @@ def list_services_unpack_response(rsp_data, time_ref):
     services = []
     for data, sender_addr, timestamp in rsp_data:
 
-        encap_rsp = ListServicesResponse.unpack(data)
+        header, _ = EncapsulationHeader.unpack_prefix(data)
 
-        if encap_rsp.command != EncapsulationCommands.LIST_SERVICES:
+        if header.command != EncapsulationCommands.LIST_SERVICES:
             logger.warning("Unexpected response to List Services request!" +
                 " expected:0x{:02X}, got:0x{:02X}".format(
-                EncapsulationCommands.LIST_SERVICES, encap_rsp.command))
+                EncapsulationCommands.LIST_SERVICES, header.command))
             continue
+
+        encap_rsp = ListServicesResponse.unpack(data)
 
         # There might be several encap_data from multiple devices.
         logger.debug("Received ListServices from {} with {:04.3f} sec delay.".format(
@@ -377,7 +411,7 @@ def list_services(socket_: RWSocket):
 
     socket_.send(req)
     t_send = time()
-    network_rsp = socket_.receive(1.0)
+    network_rsp = _receive_frames(socket_, 1.0)
 
     return list_services_unpack_response(network_rsp, time_ref=t_send)
 
@@ -394,16 +428,18 @@ def list_identity_unpack_response(rsp_data, time_ref):
     discovered = []
     for data, sender_addr, timestamp in rsp_data:
 
-        encap_rsp = ListIdentityResponse.unpack(data)
+        header, _ = EncapsulationHeader.unpack_prefix(data)
 
-        if encap_rsp.command != EncapsulationCommands.LIST_IDENTITY:
+        if header.command != EncapsulationCommands.LIST_IDENTITY:
             logger.warning("Unexpected response to List Identity request!" +
                 " expected:0x{:02X}, got:0x{:02X}".format(
-                    EncapsulationCommands.LIST_IDENTITY, encap_rsp.command))
+                    EncapsulationCommands.LIST_IDENTITY, header.command))
 
-            if encap_rsp.status != 0x0000:
-                raise EncapsulationError(encap_rsp.status)
+            if header.status != 0x0000:
+                raise EncapsulationError(header.status)
             continue
+
+        encap_rsp = ListIdentityResponse.unpack(data)
 
         logger.debug("Received ListIdentity from {} with {:04.3f} sec delay.".format(
             sender_addr, timestamp - time_ref))
@@ -466,7 +502,7 @@ def list_identity(socket_: RWSocket, max_delay_ms=500):
 
     socket_.send(req)
     t_send = time()
-    network_rsp = socket_.receive(float(max_delay_ms)/1000)
+    network_rsp = _receive_frames(socket_, float(max_delay_ms)/1000)
     return list_identity_unpack_response(network_rsp, t_send)
 
 
@@ -476,19 +512,21 @@ def list_interfaces(socket_: RWSocket):
 
     socket_.send(req)
     t_send = time()
-    return socket_.receive(1.0) #TODO: list interfaces response
+    return list(_receive_frames(socket_, 1.0)) #TODO: list interfaces response
 
 
 def register_session_unpack_response(rsp_data, req_sender_context):
     for data, _, timestamp in rsp_data:
 
-        encap_rsp = RegisterSessionResponse.unpack(data)
+        header, _ = EncapsulationHeader.unpack_prefix(data)
 
-        if encap_rsp.command != EncapsulationCommands.REGISTER_SESSION:
+        if header.command != EncapsulationCommands.REGISTER_SESSION:
             logger.warning("Unexpected command in response to RegisterSession request! " +
                 " expected:0x{:02X}, got:0x{:02X}".format(
-                EncapsulationCommands.REGISTER_SESSION, encap_rsp.command))
+                EncapsulationCommands.REGISTER_SESSION, header.command))
             continue
+
+        encap_rsp = RegisterSessionResponse.unpack(data)
 
         if encap_rsp.status != EncapsulationStatus.SUCCESS:
             raise EncapsulationError(encap_rsp.status)
@@ -514,7 +552,7 @@ def register_session(socket_: RWSocket):
     req = RegisterSessionRequest(sender_context=random.randint(0, 0xFFFFFFFFFFFFFFFF))
 
     socket_.send(req.pack())
-    network_rsp = socket_.receive(1.0)
+    network_rsp = _receive_frames(socket_, 1.0)
     session_handle = register_session_unpack_response(network_rsp, req.sender_context)
     logger.info(f"Session 0x{session_handle:08X} opened.")
     return session_handle
@@ -550,16 +588,18 @@ def send_rr_data(socket_: RWSocket, session_handle, sender_context, payload, tim
     socket_.send(req.pack())
 
 def rcv_rr_data(socket_: RWSocket, sender_context, timeout=5000):
-    network_rsp = socket_.receive(float(timeout)/1000)
+    network_rsp = _receive_frames(socket_, float(timeout)/1000)
 
     for data, _, timestamp in network_rsp:
 
-        encap_rsp = SendRRData.unpack(data)
+        header, _ = EncapsulationHeader.unpack_prefix(data)
 
-        if encap_rsp.command != EncapsulationCommands.SEND_RR_DATA:
+        if header.command != EncapsulationCommands.SEND_RR_DATA:
             logger.warning("Unexpected response to SendRRData request!" +
-                " expected:0x{:02X}, got:0x{:02X}".format(EncapsulationCommands.SEND_RR_DATA, encap_rsp.command))
+                " expected:0x{:02X}, got:0x{:02X}".format(EncapsulationCommands.SEND_RR_DATA, header.command))
             continue
+
+        encap_rsp = SendRRData.unpack(data)
 
         if encap_rsp.status != EncapsulationStatus.SUCCESS:
             raise EncapsulationError(encap_rsp.status)
@@ -591,16 +631,18 @@ def send_unit_data(socket_: RWSocket, session_handle, sender_context, payload, t
     socket_.send(req.pack())
 
 def rcv_unit_data(socket_, sender_context, timeout=5000):
-    network_rsp = socket_.receive(float(timeout)/1000)
+    network_rsp = _receive_frames(socket_, float(timeout)/1000)
 
     for data, _, timestamp in network_rsp:
 
-        encap_rsp = SendUnitData.unpack(data)
+        header, _ = EncapsulationHeader.unpack_prefix(data)
 
-        if encap_rsp.command != EncapsulationCommands.SEND_UNIT_DATA:
+        if header.command != EncapsulationCommands.SEND_UNIT_DATA:
             logger.warning("Unexpected response to SendUnitData request!" +
-                " expected:0x{:02X}, got:0x{:02X}".format(EncapsulationCommands.SEND_UNIT_DATA, encap_rsp.command))
+                " expected:0x{:02X}, got:0x{:02X}".format(EncapsulationCommands.SEND_UNIT_DATA, header.command))
             continue
+
+        encap_rsp = SendUnitData.unpack(data)
 
         if encap_rsp.status != EncapsulationStatus.SUCCESS:
             raise EncapsulationError(encap_rsp.status)

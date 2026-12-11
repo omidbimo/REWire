@@ -135,23 +135,29 @@ class RW_TCPSocket(RWSocket):
         logger.debug("Data sent\n{}".format(utils.hex_dump(payload)))
 
     def receive(self, timeout: float=1.0):
-        rsp = []
+        deadline = time.monotonic() + timeout
         while True:
-            readables, _, _ = select.select([self._socket], [], [], timeout)
+            pending = isinstance(self._socket, SSL.Connection) and self._socket.pending()
+            if not pending:
+                remaining = max(0, deadline - time.monotonic())
+                readables, _, _ = select.select([self._socket], [], [], remaining)
+                if not readables:
+                    return []
 
-            if readables:
-                try:
-                    data = self._socket.recv(65535)
-                    if not data:
-                        self._socket.shutdown(socket.SHUT_WR | socket.SHUT_RD)
-                        self._socket.close()
-                    else:
-                        logger.debug("Data received\n{}".format(utils.hex_dump(data)))
-                        rsp.append((data, self._socket.getpeername(), time.time()))
-                except SSL.WantReadError:
-                    continue
-            break
-        return rsp
+            try:
+                data = self._socket.recv(65535)
+            except SSL.WantReadError:
+                if time.monotonic() >= deadline:
+                    return []
+                continue
+            except SSL.ZeroReturnError:
+                data = b""
+
+            if not data:
+                self._socket.close()
+                return []
+            logger.debug("Data received\n{}".format(utils.hex_dump(data)))
+            return [(data, self._socket.getpeername(), time.time())]
 
     def close(self):
         self._socket.close()

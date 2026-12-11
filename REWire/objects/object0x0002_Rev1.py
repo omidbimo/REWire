@@ -27,7 +27,7 @@ class SendReceiveFragmentPacket(Packet):
     _fields = (
         Field("fragmentation_version", USINT, default=1),
         Field("fragmentation_flags", BYTE, default=FragmentationFlags.FIRST),
-        Field("reserved", UINT, default=0),
+        Field("reserved", Padding2, default=0),
         Field("info", UDINT, default=0),
         Field("embedded_data", BYTES, default=b""),
         )

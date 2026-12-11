@@ -71,7 +71,7 @@ class ForwardOpenRequest(Packet):
         Field("originator_vendor_id", UINT, default=0),
         Field("originator_serial_number", UDINT, default=0),
         Field("connection_timeout_multiplier", USINT, default=0),
-        Field("reserved", BYTES, default=BYTES(0, length=3)),
+        Field("reserved", Padding3, default=0),
         Field("o2t_rpi", UDINT, default=0), # Request packet intervals in uS
         Field("o2t_network_connection_parameters", NetworkConnectionParameters, default=NetworkConnectionParameters(0, 0, 0, 0, 0)),
         Field("t2o_rpi", UDINT, default=0), # Request packet intervals in uS

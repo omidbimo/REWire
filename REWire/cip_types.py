@@ -24,6 +24,8 @@ __all__ = [
     "DATE",
     "ARRAY",
     "BYTES",
+    "Padding2",
+    "Padding3",
     "STRING",
     "SHORT_STRING",
     "STRING2",
@@ -374,6 +376,14 @@ class BYTES(bytearray):
     def dissect(cls, bstream, length=None):
         data, remaining = _split_prefix(bstream, cls._resolve_length(length))
         return cls(data), remaining
+
+
+class Padding2(UINT):
+    pass
+
+
+class Padding3(BYTES):
+    wire_size = 3
 
 
 class STRING(BYTES):

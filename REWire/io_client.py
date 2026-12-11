@@ -73,10 +73,12 @@ class DTLSUnconnectedPacket(Packet):
         Field("unconnected_message", BYTES, default=b""),
         )
 
-    def __init__(self, unconnected_message=b''):
-        super(DTLS_UnconnectedEncapPacket, self).__init__()
-        self.unconnected_message = BYTES(unconnected_message)
-        self.length += UINT(len(unconnected_message))
+    def pack(self):
+        message = BYTES(self.unconnected_message)
+        self.length = UINT(
+            UINT.wire_size + 2 * UDINT.wire_size + len(message)
+        )
+        return super().pack()
 
 
 class IOClient:
@@ -399,19 +401,24 @@ class DTLSClient(ExplicitTransport):
             logger.warning(inspect.currentframe().f_code.co_name +
                 "Request ({} bytes) longer than maximum Message-Router size (504 bytes).".format(len(mr_req.pack())))
 
-        dtls_ucm = DTLSUnconnectedPacket(mr_req.pack())
+        dtls_ucm = DTLSUnconnectedPacket(unconnected_message=mr_req.pack())
         self.socket.send(dtls_ucm.pack())
 
     def cip_service_rcv_response(self, service_id, timeout=2000, rsp_dt=None):
-        t_start = time()
-        timeout = float(timeout)/1000
+        deadline = time.monotonic() + timeout / 1000
+        remaining = max(0, deadline - time.monotonic())
         while True:
-            data, _, timestamp = self.socket.receive(timeout)[0]
-            timeout = timeout - (time() - t_start)
-            dtls_ucm = DTLS_UnconnectedEncapPacket.unpack(data)
+            responses = self.socket.receive(remaining)
+            if not responses:
+                break
+            data, _, _ = responses[0]
+            dtls_ucm = DTLSUnconnectedPacket.unpack(data)
 
             if dtls_ucm.type_id == CPFId.SEQUENCED_ADDRESS:
                 #TODO: callback for IO packets
+                remaining = deadline - time.monotonic()
+                if remaining <= 0:
+                    break
                 continue
             if dtls_ucm.type_id != CPFId.DTLS_UNCONNECTED_MESSAGE:
                 raise Exception("Unexpected CPF in DTLS response! " +
@@ -431,9 +438,9 @@ class DTLSClient(ExplicitTransport):
                 raise CIPError(rsp_mr.general_status, rsp_mr.extended_status)
 
             if rsp_dt is not None:
-                return rsp_dt.unpack(rsp_mr.response_data._value)
+                return rsp_dt.unpack(rsp_mr.response_data)
 
-            return rsp_mr.response_data._value
+            return rsp_mr.response_data
         raise Exception("No response from server!")
 
 class IOScheduler:

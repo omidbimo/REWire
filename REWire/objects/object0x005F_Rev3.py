@@ -1,4 +1,4 @@
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common import CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum import REnum
@@ -16,19 +16,10 @@ class Object0x005F_Services(CIPServiceId):
     VERIFY_CERTIFICATE = 0x4C
 
 class CertificateStatusAndPath(Packet):
-    def __init__(self, status=Status.NOT_VERIFIED, path=b''):
-        if isinstance(status, int):
-            status = USINT(status)
-        self.status = status
-        if isinstance(path, bytes):
-            path = PaddedEPATH(path)
-        self.certificate_management_instance = path
-
-    @classmethod
-    def dissect(cls, bstream):
-        status, bstream = USINT.dissect(bstream)
-        path, bstream = PaddedEPATH.dissect(bstream)
-        return cls(status, path), bstream
+    _fields = (
+        Field("status", USINT, default=Status.NOT_VERIFIED),
+        Field("certificate_management_instance", PaddedEPATH, default=PaddedEPATH()),
+    )
 
     def __repr__(self):
         return "{}({}, {})".format(self.__class__.__name__,
@@ -37,19 +28,10 @@ class CertificateStatusAndPath(Packet):
 
 
 class CertificateNameAndPath(Packet):
-    def __init__(self, name='', path=b''):
-        if isinstance(name, str):
-            name = SHORT_STRING(name)
-        self.certificate_name = name
-        if isinstance(path, bytes):
-            path = PaddedEPATH(path)
-        self.certificate_management_instance = path
-
-    @classmethod
-    def dissect(cls, bstream):
-        name, bstream = SHORT_STRING.dissect(bstream)
-        path, bstream = PaddedEPATH.dissect(bstream)
-        return cls(name, path), bstream
+    _fields = (
+        Field("certificate_name", SHORT_STRING, default=""),
+        Field("certificate_management_instance", PaddedEPATH, default=PaddedEPATH()),
+    )
 
     def __str__(self):
         return f"<{self.certificate_name}:[{self.certificate_management_instance}]>"

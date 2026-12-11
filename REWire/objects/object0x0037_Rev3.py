@@ -2,7 +2,7 @@
 import logging
 logger = logging.getLogger(__name__)
 
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common    import *
 from ..rw_enum   import REnum
@@ -66,97 +66,82 @@ class CIP_FILE_ACCESS_RULE(REnum):
 
 class InitiateUploadRequest(Packet):
     _fields = (
-        ("maximum_transfer_size", USINT()),
+        Field("maximum_transfer_size", USINT, default=0xFF),
         )
-
-    def __init__(self, max_transfer_size=0xFF):
-        self.maximum_transfer_size = USINT(max_transfer_size)
 
 
 class InitiateUploadResponse(Packet):
     _fields = (
-        ("file_size", UDINT()),
-        ("transfer_size", USINT()),
+        Field("file_size", UDINT, default=0),
+        Field("transfer_size", USINT, default=0),
         )
 
 
 class InitiateDownloadRequest(Packet):
     _fields = (
-        ("file_size", UDINT()),
-        ("file_format_version", UINT()),
-        ("file_revision", UINT()),
-        ("file_name", STRINGI()),
+        Field("file_size", UDINT, default=0),
+        Field("file_format_version", UINT, default=0),
+        Field("file_revision", UINT, default=0),
+        Field("file_name", STRINGI, default=STRINGI()),
         )
 
 
 class InitiateDownloadResponse(Packet):
     _fields = (
-        ("incremental_burn", UDINT()),
-        ("incremental_burn_time", UINT()),
-        ("transfer_size", USINT()),
+        Field("incremental_burn", UDINT, default=0),
+        Field("incremental_burn_time", UINT, default=0),
+        Field("transfer_size", USINT, default=0),
         )
 
 
 class UploadTransferRequest(Packet):
     _fields = (
-        ("transfer_number", USINT()),
+        Field("transfer_number", USINT, default=0),
         )
-
-    def __init__(self, transfer_number):
-        self.transfer_number = USINT(transfer_number)
 
 
 class UploadTransferResponse(Packet):
     _fields = (
-        ("transfer_number", USINT()),
-        ("transfer_packet_type", USINT()),
-        ("file_data", BYTES()),
+        Field("transfer_number", USINT, default=0),
+        Field("transfer_packet_type", USINT, default=0),
+        Field("file_data", BYTES, default=b""),
         )
 
 
 class DownloadTransferRequest(Packet):
     _fields = (
-        ("transfer_number", USINT()),
-        ("transfer_packet_type", USINT()),
-        ("file_data", BYTES()),
+        Field("transfer_number", USINT, default=0),
+        Field("transfer_packet_type", USINT, default=0),
+        Field("file_data", BYTES, default=b""),
         #("transfer_checksum", UINT()),
         )
-
-    def __init__(self, transfer_number, transfer_packet_type, file_data):
-        self.transfer_number = USINT(transfer_number)
-        self.transfer_packet_type = USINT(transfer_packet_type)
-        self.file_data = file_data
 
 
 class DownloadTransferResponse(Packet):
     _fields = (
-        ("transfer_number", USINT()),
+        Field("transfer_number", USINT, default=0),
         )
 
 
 class CreateRequest(Packet):
     _fields = (
-        ("instance_name", STRINGI()),
-        ("encoding", USINT()),
+        Field("instance_name", STRINGI, default=STRINGI()),
+        Field("encoding", USINT, default=0),
         )
-
-    def __init__(self, instance_name, encoding):
-        self.instance_name = STRINGI([instance_name])
-        self.encoding = USINT(encoding)
 
 
 class CreateResponse(Packet):
     _fields = (
-        ("instance_number", UINT()),
-        ("invocation_method", USINT()),
+        Field("instance_number", UINT, default=0),
+        Field("invocation_method", USINT, default=0),
         )
 
 
 class FileDirectoryItem(Packet):
     _fields = (
-        ("instance_id",     UINT()),
-        ("instance_name",   STRINGI()),
-        ("file_name",       STRINGI()),
+        Field("instance_id", UINT, default=0),
+        Field("instance_name", STRINGI, default=STRINGI()),
+        Field("file_name", STRINGI, default=STRINGI()),
         )
 
 
@@ -376,9 +361,9 @@ class Object0x0037(CIPObjectCommon):
             assert(transfer_session.response_transfer_number == transfer_session.transfer_number)
 
     def create(self, instance_name, encoding=0):
-        print(CreateRequest(STRINGI.Entry(instance_name), encoding).pack())
+        print(CreateRequest(STRINGI([STRINGI.Entry(instance_name)]), encoding).pack())
         service_data = self.client.cip_service(self.services.CREATE,
-            self.class_id, 0, data=CreateRequest(STRINGI.Entry(instance_name), encoding).pack()
+            self.class_id, 0, data=CreateRequest(STRINGI([STRINGI.Entry(instance_name)]), encoding).pack()
             )
         rsp = CreateResponse().unpack(service_data)
         return rsp.instance_number, rsp.invocation_method

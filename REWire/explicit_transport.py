@@ -1,7 +1,7 @@
 import logging
 logger = logging.getLogger(__name__)
 
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from .cip_types import *
 
 from .common import (
@@ -18,19 +18,19 @@ from .exceptions import (
 
 class MessageRouterRequest(Packet):
     _fields = (
-        ("service",             USINT(0)),
-        ("request_path",        PaddedEPATH()),
-        ("request_data",        BYTES()),
+        Field("service", USINT, default=0),
+        Field("request_path", PaddedEPATH, default=PaddedEPATH()),
+        Field("request_data", BYTES, default=b""),
         )
 
 
 class MessageRouterResponse(Packet):
     _fields = (
-        ("service",         USINT(0)),
-        ("padding",         USINT(0)),
-        ("general_status",  USINT(0)),
-        ("extended_status", ExtendedStatus()),
-        ("response_data",   BYTES()),
+        Field("service", USINT, default=0),
+        Field("padding", USINT, default=0),
+        Field("general_status", USINT, default=0),
+        Field("extended_status", ExtendedStatus, default=ExtendedStatus()),
+        Field("response_data", BYTES, default=b""),
         )
 
 

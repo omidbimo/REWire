@@ -1,7 +1,7 @@
 import logging
 logger = logging.getLogger(__name__)
 
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common    import *
 from ..rw_enum import REnum
@@ -63,36 +63,36 @@ class NetworkConnectionParameters:
 
 class ForwardOpenRequest(Packet):
     _fields = (
-        ('priority_time_tick',                  BYTE(0)),
-        ('timeout_ticks',                       USINT(0)),
-        ('o2t_network_connection_id',           UDINT(0)),
-        ('t2o_network_connection_id',           UDINT(0)),
-        ('connection_serial_number',            UINT(0)),
-        ('originator_vendor_id',                UINT(0)),
-        ('originator_serial_number',            UDINT(0)),
-        ('connection_timeout_multiplier',       USINT(0)),
-        ('reserved',                            BYTES(0, length=3)),
-        ('o2t_rpi',                             UDINT(0)), # Request packet intervals in uS
-        ('o2t_network_connection_parameters',   NetworkConnectionParameters(0, 0, 0, 0, 0)),
-        ('t2o_rpi',                             UDINT(0)), # Request packet intervals in uS
-        ('t2o_network_connection_parameters',   NetworkConnectionParameters(0, 0, 0, 0, 0)),
-        ('transport_class_and_trigger',         TransportClassTrigger(0, 0, 0)),
-        ('connection_path',                     PaddedEPATH()),
+        Field("priority_time_tick", BYTE, default=0),
+        Field("timeout_ticks", USINT, default=0),
+        Field("o2t_network_connection_id", UDINT, default=0),
+        Field("t2o_network_connection_id", UDINT, default=0),
+        Field("connection_serial_number", UINT, default=0),
+        Field("originator_vendor_id", UINT, default=0),
+        Field("originator_serial_number", UDINT, default=0),
+        Field("connection_timeout_multiplier", USINT, default=0),
+        Field("reserved", BYTES, default=BYTES(0, length=3)),
+        Field("o2t_rpi", UDINT, default=0), # Request packet intervals in uS
+        Field("o2t_network_connection_parameters", NetworkConnectionParameters, default=NetworkConnectionParameters(0, 0, 0, 0, 0)),
+        Field("t2o_rpi", UDINT, default=0), # Request packet intervals in uS
+        Field("t2o_network_connection_parameters", NetworkConnectionParameters, default=NetworkConnectionParameters(0, 0, 0, 0, 0)),
+        Field("transport_class_and_trigger", TransportClassTrigger, default=TransportClassTrigger(0, 0, 0)),
+        Field("connection_path", PaddedEPATH, default=PaddedEPATH()),
         )
 
 
 class ForwardOpenResponse(Packet):
     _fields = (
-        ('o2t_network_connection_id',   UDINT(0)),
-        ('t2o_network_connection_id',   UDINT(0)),
-        ('connection_serial_number',    UINT(0)),
-        ('originator_vendor_id',        UINT(0)),
-        ('originator_serial_number',    UDINT(0)),
-        ('o2t_api',                     UDINT(0)),
-        ('t2o_api',                     UDINT(0)),
-        ('application_reply_size',      USINT(0)),
-        ('reserved',                    USINT(0)),
-        ('application_reply',           BYTES()),
+        Field("o2t_network_connection_id", UDINT, default=0),
+        Field("t2o_network_connection_id", UDINT, default=0),
+        Field("connection_serial_number", UINT, default=0),
+        Field("originator_vendor_id", UINT, default=0),
+        Field("originator_serial_number", UDINT, default=0),
+        Field("o2t_api", UDINT, default=0),
+        Field("t2o_api", UDINT, default=0),
+        Field("application_reply_size", USINT, default=0),
+        Field("reserved", USINT, default=0),
+        Field("application_reply", BYTES, default=b""),
         )
 
 
@@ -123,32 +123,32 @@ class ForwardCloseConnectionPath(PaddedEPATH):
 
 class ForwardCloseRequest(Packet):
     _fields = (
-        ('priority_time_tick',          BYTE(0)),
-        ('timeout_ticks',               USINT(0)),
-        ('connection_serial_number',    UINT(0)),
-        ('originator_vendor_id',        UINT(0)),
-        ('originator_serial_number',    UDINT(0)),
+        Field("priority_time_tick", BYTE, default=0),
+        Field("timeout_ticks", USINT, default=0),
+        Field("connection_serial_number", UINT, default=0),
+        Field("originator_vendor_id", UINT, default=0),
+        Field("originator_serial_number", UDINT, default=0),
         # The PATH is an exception because it has padding between the size and path
-        ('connection_path',             ForwardCloseConnectionPath()),
+        Field("connection_path", ForwardCloseConnectionPath, default=ForwardCloseConnectionPath()),
         )
 
 
 class ForwardCloseResponse(Packet):
     _fields = (
-        ('connection_serial_number',    UINT(0)),
-        ('originator_vendor_id',        UINT(0)),
-        ('originator_serial_number',    UDINT(0)),
-        ('application_reply_size',      USINT(0)),
-        ('reserved',                    USINT(0)),
-        ('application_reply',           BYTES()),
+        Field("connection_serial_number", UINT, default=0),
+        Field("originator_vendor_id", UINT, default=0),
+        Field("originator_serial_number", UDINT, default=0),
+        Field("application_reply_size", USINT, default=0),
+        Field("reserved", USINT, default=0),
+        Field("application_reply", BYTES, default=b""),
         )
 
 
 class ConnectionTriad(Packet):
     _fields = (
-        ('connection_serial_number',    UINT(0)),
-        ('originator_vendor_id',        UINT(0)),
-        ('originator_serial_number',    UDINT(0)),
+        Field("connection_serial_number", UINT, default=0),
+        Field("originator_vendor_id", UINT, default=0),
+        Field("originator_serial_number", UDINT, default=0),
         )
 
 

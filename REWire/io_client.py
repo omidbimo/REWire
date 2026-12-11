@@ -20,7 +20,7 @@ from .common_packet_format import (
     ConnectedDataItem,
     )
 
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from .cip_types import *
 
 from .explicit_transport import (
@@ -56,21 +56,21 @@ __all__ = [
 
 class Class0_1_Packet(Packet):
     _fields = (
-        ('item_count',   UINT(2)),
-        ('address_item', SequencedAddressItem()),
-        ('data_item',    ConnectedDataItem()),
+        Field("item_count", UINT, default=2),
+        Field("address_item", SequencedAddressItem, default=SequencedAddressItem()),
+        Field("data_item", ConnectedDataItem, default=ConnectedDataItem()),
         )
 
 
 class DTLSUnconnectedPacket(Packet):
     _fields = (
-        ('item_count', UINT(1)),
-        ('type_id', UINT(CPFId.DTLS_UNCONNECTED_MESSAGE)),
-        ('length', UINT(10)),
-        ('unconn_msg_type', UINT(1)),
-        ('transaction_number', UDINT(0)),
-        ('status', UDINT(0)),
-        ('unconnected_message', BYTES()),
+        Field("item_count", UINT, default=1),
+        Field("type_id", UINT, default=CPFId.DTLS_UNCONNECTED_MESSAGE),
+        Field("length", UINT, default=10),
+        Field("unconn_msg_type", UINT, default=1),
+        Field("transaction_number", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("unconnected_message", BYTES, default=b""),
         )
 
     def __init__(self, unconnected_message=b''):

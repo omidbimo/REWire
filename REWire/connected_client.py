@@ -3,7 +3,7 @@ from dataclasses import dataclass
 import logging
 logger = logging.getLogger(__name__)
 
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from . import eip_encapsulation as eip_encap
 from .rw_watchdog import WatchdogTimer
 from .common_packet_format import (
@@ -53,16 +53,16 @@ __all__ = [
 
 class ExplicitConnectedPacket(Packet):
     _fields = (
-        ('item_count',   UINT(2)),
-        ('address_item', ConnectedAddressItem()),
-        ('data_item',    ConnectedDataItem()),
+        Field("item_count", UINT, default=2),
+        Field("address_item", ConnectedAddressItem, default=ConnectedAddressItem()),
+        Field("data_item", ConnectedDataItem, default=ConnectedDataItem()),
         )
 
 
 class Class3PDU(Packet):
     _fields = (
-        ("sequence_count", UINT(0)),
-        ("payload", BYTES()),
+        Field("sequence_count", UINT, default=0),
+        Field("payload", BYTES, default=b""),
         )
 
 

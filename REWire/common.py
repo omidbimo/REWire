@@ -1,4 +1,4 @@
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from .rw_enum import REnum
 from .cip_types import *
 
@@ -159,22 +159,22 @@ class CIP_Object_ServiceList():
 
 class AttributeList(Packet):
     _fields = (
-        ('number_of_attributes', UINT(0)),
-        ('attributes',  ARRAY(None)),
+        Field("number_of_attributes", UINT, default=0),
+        Field("attributes", ARRAY, default=ARRAY(None)),
         )
 
 
 class ServiceList(Packet):
     _fields = (
-        ('number_of_services', UINT(0)),
-        ('services',  ARRAY(dtype=UINT)),
+        Field("number_of_services", UINT, default=0),
+        Field("services", ARRAY, default=ARRAY(dtype=UINT)),
         )
 
 
 class Revision(Packet):
     _fields = (
-        ('major', USINT(0)),
-        ('minor', USINT(0)),
+        Field("major", USINT, default=0),
+        Field("minor", USINT, default=0),
         )
 
     def __str__(self):

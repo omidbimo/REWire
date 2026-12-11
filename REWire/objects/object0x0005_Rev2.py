@@ -1,4 +1,4 @@
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..rw_enum import REnum
 from ..cip_types import *
 from ..common import *
@@ -51,13 +51,9 @@ class TransportClassTrigger():
 
 class Class3PDU(Packet):
     _fields = (
-        ('sequence_count', UINT(0)),
-        ('payload', BYTES()),
+        Field("sequence_count", UINT, default=0),
+        Field("payload", BYTES, default=b""),
         )
-
-    def __init__(self, payload):
-        super(Class3PDU, self).__init__()
-        self.payload = BYTES(payload)
 
 class Object0x0005_Rev2(CIPObjectCommon):
     class_id = 0x05

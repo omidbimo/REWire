@@ -5,7 +5,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 from . import eip_encapsulation as eip_encap
-from .rw_packet import Packet
+from .rw_packet import Field, Packet
 from .common_packet_format import (
         CPF,
         CPFId,
@@ -40,9 +40,9 @@ from .cip_types import *
 
 class UCMMPacket(Packet):
     _fields = (
-        ('item_count',   UINT(2)),
-        ('address_item', NullAddressItem()),
-        ('data_item',    UnconnectedDataItem()),
+        Field("item_count", UINT, default=2),
+        Field("address_item", NullAddressItem, default=NullAddressItem()),
+        Field("data_item", UnconnectedDataItem, default=UnconnectedDataItem()),
         )
 
 

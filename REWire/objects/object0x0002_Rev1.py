@@ -1,6 +1,7 @@
 import logging
 logger = logging.getLogger(__name__)
 
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common     import *
 from ..explicit_transport import (
@@ -24,17 +25,17 @@ class FragmentationFlags(REnum):
 
 class SendReceiveFragmentPacket(Packet):
     _fields = (
-        ("fragmentation_version",   USINT(1)),
-        ("fragmentation_flags",     BYTE(FragmentationFlags.FIRST)),
-        ("reserved",                UINT(0)),
-        ("info",                    UDINT(0)),
-        ("embedded_data",           BYTES()),
+        Field("fragmentation_version", USINT, default=1),
+        Field("fragmentation_flags", BYTE, default=FragmentationFlags.FIRST),
+        Field("reserved", UINT, default=0),
+        Field("info", UDINT, default=0),
+        Field("embedded_data", BYTES, default=b""),
         )
 
 class ObjectList(Packet):
     _fields = (
-        ("number",      UINT(0)),
-        ("classes",     ARRAY(dtype=UINT)),
+        Field("number", UINT, default=0),
+        Field("classes", ARRAY, default=ARRAY(dtype=UINT)),
         )
 
     @classmethod

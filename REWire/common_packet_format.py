@@ -2,7 +2,7 @@ from socket import inet_ntoa
 import logging
 log = logging.getLogger(__name__)
 
-from .rw_packet import Packet, _reject_trailing_bytes, _split_prefix
+from .rw_packet import Field, Packet, _reject_trailing_bytes, _split_prefix
 from .rw_enum import REnum
 from .cip_types import *
 
@@ -33,8 +33,8 @@ class Revision(BYTES):
 
 class _CPFItemHeader(Packet):
     _fields = (
-        ('type_id', UINT(0)),
-        ('length', UINT(0)),
+        Field("type_id", UINT, default=0),
+        Field("length", UINT, default=0),
     )
 
 
@@ -113,49 +113,49 @@ class CPF(ARRAY):
 
 class NullAddressItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.NULL_ADDRESS)),
-        ('length',  UINT(0)),
+        Field("type_id", UINT, default=CPFId.NULL_ADDRESS),
+        Field("length", UINT, default=0),
         )
 
 
 class ConnectedAddressItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.CONNECTED_ADDRESS)),
-        ('length', UINT(4)),
-        ('connection_identifier', UDINT(0)),
+        Field("type_id", UINT, default=CPFId.CONNECTED_ADDRESS),
+        Field("length", UINT, default=4),
+        Field("connection_identifier", UDINT, default=0),
         )
 
 
 class SequencedAddressItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.SEQUENCED_ADDRESS)),
-        ('length', UINT(8)),
-        ('connection_identifier', UDINT(0)),
-        ('encapsulation_sequence_number', UDINT(0)),
+        Field("type_id", UINT, default=CPFId.SEQUENCED_ADDRESS),
+        Field("length", UINT, default=8),
+        Field("connection_identifier", UDINT, default=0),
+        Field("encapsulation_sequence_number", UDINT, default=0),
         )
 
 
 class UnconnectedDataItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.UNCONNECTED_DATA)),
-        ('length', UINT(0)),
-        ('data', BYTES()),
+        Field("type_id", UINT, default=CPFId.UNCONNECTED_DATA),
+        Field("length", UINT, default=0),
+        Field("data", BYTES, default=b""),
         )
 
 class ConnectedDataItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.CONNECTED_DATA)),
-        ('length', UINT(0)),
-        ('data', BYTES()),
+        Field("type_id", UINT, default=CPFId.CONNECTED_DATA),
+        Field("length", UINT, default=0),
+        Field("data", BYTES, default=b""),
         )
 
 class ListServicesItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.LIST_SERVICES)),
-        ('length', UINT(0)),
-        ('protocol_version', UINT(0)),
-        ('capability_flags', UINT(0)),
-        ('service_name', STRING()),
+        Field("type_id", UINT, default=CPFId.LIST_SERVICES),
+        Field("length", UINT, default=0),
+        Field("protocol_version", UINT, default=0),
+        Field("capability_flags", UINT, default=0),
+        Field("service_name", STRING, default=b""),
         )
 
     def __str__(self):
@@ -174,31 +174,31 @@ class ListServicesItem(CPFItem):
 
 class SockaddrInfoItem(CPFItem):
     _fields = (
-        ('type_id', UINT(0)),
-        ('length', UINT(0)),
-        ('sin_family', INT(0)),
-        ('sin_port', UINT(0)),
-        ('sin_addr', UDINT(0)),
-        ('sin_zero', SinZero(0)),
+        Field("type_id", UINT, default=0),
+        Field("length", UINT, default=0),
+        Field("sin_family", INT, default=0),
+        Field("sin_port", UINT, default=0),
+        Field("sin_addr", UDINT, default=0),
+        Field("sin_zero", SinZero, default=0),
         )
 
 class CIPIdentityItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.CIP_IDENTITY)),
-        ('length', UINT(0)),
-        ('encapsulation_protocol_version', UINT(0)),
-        ('sin_family', INT(0)),
-        ('sin_port', UINT(0)),
-        ('sin_addr', UDINT(0)),
-        ('sin_zero', SinZero(0)),
-        ('vendor_id', UINT(0)),
-        ('device_type', UINT(0)),
-        ('product_code', UINT(0)),
-        ('revision', Revision(0)),
-        ('status', WORD(0)),
-        ('serial_number', UDINT(0)),
-        ('product_name', SHORT_STRING()),
-        ('state', USINT(0)),
+        Field("type_id", UINT, default=CPFId.CIP_IDENTITY),
+        Field("length", UINT, default=0),
+        Field("encapsulation_protocol_version", UINT, default=0),
+        Field("sin_family", INT, default=0),
+        Field("sin_port", UINT, default=0),
+        Field("sin_addr", UDINT, default=0),
+        Field("sin_zero", SinZero, default=0),
+        Field("vendor_id", UINT, default=0),
+        Field("device_type", UINT, default=0),
+        Field("product_code", UINT, default=0),
+        Field("revision", Revision, default=0),
+        Field("status", WORD, default=0),
+        Field("serial_number", UDINT, default=0),
+        Field("product_name", SHORT_STRING, default=""),
+        Field("state", USINT, default=0),
         )
 
     def __str__(self):
@@ -221,13 +221,13 @@ class CIPIdentityItem(CPFItem):
 
 class CIPSecurityItem(CPFItem):
     _fields = (
-        ('type_id',                     UINT(CPFId.CIP_SECURITY_INFORMATION)),
-        ('length',                      UINT(0)),
-        ('security_profiles',           WORD(0)),
-        ('cip_security_state',          USINT(0)),
-        ('ethernetip_security_state',   USINT(0)),
-        ('iana_port_state',             BYTE(0)),
-        ('security_profile_configured', WORD(0)),
+        Field("type_id", UINT, default=CPFId.CIP_SECURITY_INFORMATION),
+        Field("length", UINT, default=0),
+        Field("security_profiles", WORD, default=0),
+        Field("cip_security_state", USINT, default=0),
+        Field("ethernetip_security_state", USINT, default=0),
+        Field("iana_port_state", BYTE, default=0),
+        Field("security_profile_configured", WORD, default=0),
         )
 
     def __str__(self):
@@ -302,9 +302,9 @@ class CIPSecurityItem(CPFItem):
 
 class EtherNetIPCapabilityItem(CPFItem):
     _fields = (
-        ('type_id',                         UINT(CPFId.ETHERNETIP_CAPABILITY)),
-        ('length',                          UINT(0)),
-        ('transport_application_profile',   DWORD(0)),
+        Field("type_id", UINT, default=CPFId.ETHERNETIP_CAPABILITY),
+        Field("length", UINT, default=0),
+        Field("transport_application_profile", DWORD, default=0),
         )
 
     def __str__(self):
@@ -331,9 +331,9 @@ class EtherNetIPCapabilityItem(CPFItem):
 
 class EtherNetIPUsageItem(CPFItem):
     _fields = (
-        ('type_id',                     UINT(CPFId.ETHERNETIP_USAGE)),
-        ('length',                      UINT(0)),
-        ('usage_application_profile',   DWORD(0)),
+        Field("type_id", UINT, default=CPFId.ETHERNETIP_USAGE),
+        Field("length", UINT, default=0),
+        Field("usage_application_profile", DWORD, default=0),
         )
 
     def __str__(self):
@@ -348,12 +348,12 @@ class EtherNetIPUsageItem(CPFItem):
 
 class DTLSUnconnectedMessageItem(CPFItem):
     _fields = (
-        ('type_id', UINT(CPFId.DTLS_UNCONNECTED_MESSAGE)),
-        ('length', UINT(10)),
-        ('unconn_msg_type', UINT(1)),
-        ('transaction_number', UDINT(0)),
-        ('status', UDINT(0)),
-        ('unconnected_message', BYTES()),
+        Field("type_id", UINT, default=CPFId.DTLS_UNCONNECTED_MESSAGE),
+        Field("length", UINT, default=10),
+        Field("unconn_msg_type", UINT, default=1),
+        Field("transaction_number", UDINT, default=0),
+        Field("status", UDINT, default=0),
+        Field("unconnected_message", BYTES, default=b""),
         )
 
 

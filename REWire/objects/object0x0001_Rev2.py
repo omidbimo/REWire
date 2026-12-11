@@ -1,4 +1,4 @@
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common import CIPClassAttributes, Revision, CIPServiceId
 from .cip_object import *
@@ -10,9 +10,9 @@ class Object0x0001_Services(CIPServiceId):
 
 class Semaphore(Packet):
     _fields = (
-        ("vendor_number", UINT(0)),
-        ("client_serial_number", UDINT(0)),
-        ("millisecond_timer", ITIME(0)),
+        Field("vendor_number", UINT, default=0),
+        Field("client_serial_number", UDINT, default=0),
+        Field("millisecond_timer", ITIME, default=0),
         )
 
 

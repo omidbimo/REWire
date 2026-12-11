@@ -1,4 +1,4 @@
-from ..rw_packet import Packet
+from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common    import CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum   import REnum
@@ -20,11 +20,11 @@ class Object0x005D_Services(CIPServiceId):
 
 class ObjectAuthorization(Packet):
     _fields = (
-        ('number_of_entries',   UINT(0)),
-        ('object_code',         UDINT(0)),
-        ('service_code',        USINT(0)),
-        ('reserved',            BYTE(0)),
-        ('roles_required',      DWORD(0)),
+        Field("number_of_entries", UINT, default=0),
+        Field("object_code", UDINT, default=0),
+        Field("service_code", USINT, default=0),
+        Field("reserved", BYTE, default=0),
+        Field("roles_required", DWORD, default=0),
         )
 
 

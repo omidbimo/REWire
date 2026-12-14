@@ -1,5 +1,6 @@
 from .common import CIPGeneralStatus
 from .rw_enum import REnum
+from .rw_packet import _reject_trailing_bytes
 from .cip_types import *
 
 class EncapsulationStatus(REnum):
@@ -14,13 +15,29 @@ class EncapsulationStatus(REnum):
 
 class ExtendedStatus(ARRAY):
 
-    def __init__(self, items=[]):
+    def __init__(self, items=()):
         super().__init__(UINT, items)
+
+    def pack(self):
+        return USINT(len(self)).pack() + super().pack()
+
+    @classmethod
+    def unpack(cls, bstream):
+        status, remaining = cls.unpack_prefix(bstream)
+        _reject_trailing_bytes(remaining, cls)
+        return status
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        count, remaining = USINT.unpack_prefix(bstream)
+        size = USINT.wire_size + count * UINT.wire_size
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+        return super().unpack_prefix(remaining, dtype=UINT, count=count)
 
     @classmethod
     def dissect(cls, bstream):
-        length, bstream = USINT.dissect(bstream)
-        return super().dissect(bstream, UINT, length)
+        return cls.unpack_prefix(bstream)
 
     def __str__(self):
         return "["+",".join("0x{:02X}".format(err) for err in self)+"]"

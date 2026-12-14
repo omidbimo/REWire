@@ -299,19 +299,37 @@ class ARRAY(list):
         return packed
 
     @classmethod
+    def unpack_prefix(cls, bstream, *, dtype=None, count=None, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        if dtype is None:
+            # Array subtypes with legacy decoders still supply their own layout.
+            value, data = cls.dissect(data)
+        else:
+            if count is not None and count < 0:
+                raise ValueError(f"{cls.__name__}: negative element count {count}")
+            decode = getattr(dtype, "unpack_prefix", None)
+            if decode is None:
+                decode = dtype.dissect
+
+            items = []
+            while (count is None and data) or (count is not None and len(items) < count):
+                item, rest = decode(data)
+                if count is None and len(rest) >= len(data):
+                    raise ValueError(f"{dtype.__name__} did not consume any array bytes")
+                items.append(item)
+                data = rest
+            value = cls(dtype=dtype, items=items) if cls is ARRAY else cls(items)
+
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
+
+    @classmethod
     def dissect(cls, bstream, dtype, length=None):
-        items = []
-
-        if length is not None:
-            for _ in range(length):
-                item, bstream = dtype.dissect(bstream)
-                items.append(item)
-        else:  # No length is provided. Consume all available data
-            while bstream:
-                item, bstream = dtype.dissect(bstream)
-                items.append(item)
-
-        return cls(items), bstream
+        return ARRAY.unpack_prefix.__func__(
+            cls, bstream, dtype=dtype, count=length
+        )
 
     def __str__(self):
         return "[" + ", ".join(str(item) for item in self) + "]"

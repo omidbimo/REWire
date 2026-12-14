@@ -449,36 +449,27 @@ class SHORT_STRING(str):
         return super().__new__(cls, value)
 
     def pack(self):
-        return USINT(len(self)).pack() + bytearray(self, encoding="ascii")
+        data = self.encode("ascii")
+        return USINT(len(data)).pack() + data
 
     @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        """
-        Unpack bytes from bstream and convert them to the specified data format
-        Returns the unpacked data
-        """
-        value, bstream = cls.dissect(bstream)
-
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(
-                f"Excess data in bstream! {cls.__name__} unpack requires a bstream of exactly {cls._len} bytes"
-                f" but got {cls._len+len(bstream)} byte(s)."
-            )
+    def unpack(cls, bstream):
+        value, remaining = cls.unpack_prefix(bstream)
+        _reject_trailing_bytes(remaining, cls)
         return value
 
     @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        str_len, remaining = USINT.unpack_prefix(bstream)
+        size = USINT.wire_size + str_len
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+        data, remaining = _split_prefix(remaining, str_len)
+        return cls(bytes(data).decode("latin-1")), remaining
+
+    @classmethod
     def dissect(cls, bstream):
-        if len(bstream) == 0:
-            raise Exception(f"Not enough data to unpack! {cls.__name__} dissect requires at least 1 byte to unpack."
-                            f" {len(bstream)} bytes given.")
-
-        str_len, bstream = USINT.dissect(bstream)
-        if len(bstream) < str_len:
-            raise Exception(f"Not enough data to unpack! {cls.__name__} dissect requires at least {str_len} byte(s) to"
-                            f" unpack. {len(bstream)} bytes given.")
-
-        value = "".join(f"{chr(octet)}" for octet in bstream[:str_len])
-        return cls(value), bstream[str_len:]
+        return cls.unpack_prefix(bstream)
 
     def __repr__(self):
         return f"{self.__class__.__name__}('{self}')"

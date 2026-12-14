@@ -160,8 +160,35 @@ class CIP_Object_ServiceList():
 class AttributeList(Packet):
     _fields = (
         Field("number_of_attributes", UINT, default=0),
-        Field("attributes", ARRAY, default=ARRAY(None)),
-        )
+        Field("attributes", ARRAY, default=ARRAY(dtype=UINT)),
+    )
+
+    def __init__(self, number_of_attributes=0, attributes=()):
+        if not isinstance(attributes, ARRAY) or attributes.dtype is not UINT:
+            attributes = ARRAY(dtype=UINT, items=[UINT(item) for item in attributes])
+        super().__init__(number_of_attributes, attributes)
+
+    def pack(self):
+        attributes = self.attributes
+        if not isinstance(attributes, ARRAY) or attributes.dtype is not UINT:
+            attributes = ARRAY(dtype=UINT, items=[UINT(item) for item in attributes])
+        count = UINT(len(attributes))
+        data = attributes.pack()
+        self.number_of_attributes = count
+        return count.pack() + data
+
+    @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        count, remaining = UINT.unpack_prefix(bstream)
+        size = UINT.wire_size * (1 + count)
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+        attributes, remaining = ARRAY.unpack_prefix(remaining, dtype=UINT, count=count)
+        return cls(count, attributes), remaining
+
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
 
 
 class ServiceList(Packet):

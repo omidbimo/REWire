@@ -998,27 +998,37 @@ class PackedEPATH(EPATH):
 
 
 class PaddedEPATH(EPATH):
+    _path_header_size = USINT.wire_size
+
     def __init__(self, segments=None):
         super().__init__(segments or [])
 
     def pack(self):
         packed = USINT(self.__len__()).pack()
+        packed += bytes(self._path_header_size - USINT.wire_size)
         for segment in self:
             packed += segment.pack(padded=True)
         return packed
 
     @classmethod
-    def dissect(cls, bstream):
-        path_size, bstream = USINT.dissect(bstream)
+    def unpack_prefix(cls, bstream, *, length=None):
+        path_words, data = USINT.unpack_prefix(bstream)
+        path_size = 2 * path_words
+        size = cls._path_header_size + path_size
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+
+        _, data = _split_prefix(data, cls._path_header_size - USINT.wire_size)
+        path_data, remaining = _split_prefix(data, path_size)
         path = cls()
+        while path_data:
+            segment, path_data = CIP_SEGMENT.dissect(path_data, padded=True)
+            path.append(segment)
+        return path, remaining
 
-        path_size *= 2
-        while path_size > 0:
-            segment, bstream = CIP_SEGMENT.dissect(bstream, padded=True)
-            path += segment
-            path_size -= len(segment.pack(padded=True))
-
-        return path, bstream
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
 
     def __len__(self):
         """
@@ -1053,13 +1063,6 @@ class RequestPath(PaddedEPATH):
             self += ATTRIBUTE_ID_SEGMENT(attribute_id)
         if member_id is not None:
             self += MEMBER_ID_SEGMENT(member_id)
-
-    def dissect(self, bstream):
-        bstream = super(RequestPath, self).dissect(bstream)
-        for segment in self._segments:
-            if isinstance(segment, ELECTRONIC_KEY_SEGMENT) and self._segments.index(segment) != 0:
-                logger.warning("Malformed Request PATH! An electronic key segment has to be the first segment of request path.")
-            #TODO: more checking
 
     @property
     def class_id(self):

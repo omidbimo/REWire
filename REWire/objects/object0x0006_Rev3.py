@@ -105,20 +105,7 @@ class ForwardCloseConnectionPath(PaddedEPATH):
     Special handler for the Forward Close Connection Path. Unlike other PaddedEPATH
     this attribute has an extra reserved USINT between the path_size and path
     '''
-    def _init__(self):
-        super(ForwardCloseConnectionPath, self).__init__()
-
-    def pack(self):
-        packed = bytes()
-        for segment in self:
-            packed += segment.pack()
-        return USINT(len(packed)//2).pack() + USINT(0).pack() + packed
-
-    @classmethod
-    def dissect(cls, bstream):
-        connection_path_size, bstream = USINT.dissect(bstream)
-        bstream[0] = connection_path_size
-        return super.dissect(bstream)
+    _path_header_size = 2 * USINT.wire_size
 
 
 class ForwardCloseRequest(Packet):

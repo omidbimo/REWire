@@ -279,17 +279,12 @@ class ARRAY(list):
         return self
 
     @classmethod
-    def unpack(cls, bstream, error_on_excess=True):
-        """
-        Unpack bytes from bstream and convert them to the specified data format
-        Returns the unpacked data
-        """
-        value, bstream = cls.dissect(bstream)
-
-        if error_on_excess is True and len(bstream) > 0:
-            raise Exception(
-                f"Excess data in bstream! {cls.__name__} unpack requires a bstream of exactly {cls._len} bytes but got {cls._len+len(bstream)} byte(s)."
-            )
+    def unpack(cls, bstream, *, dtype=None, count=None):
+        if dtype is None and count is None:
+            value, remaining = cls.unpack_prefix(bstream)
+        else:
+            value, remaining = cls.unpack_prefix(bstream, dtype=dtype, count=count)
+        _reject_trailing_bytes(remaining, cls)
         return value
 
     def pack(self):
@@ -302,6 +297,8 @@ class ARRAY(list):
     def unpack_prefix(cls, bstream, *, dtype=None, count=None, length=None):
         data, remaining = _split_prefix(bstream, length)
         if dtype is None:
+            if cls is ARRAY or count is not None:
+                raise TypeError("ARRAY decoding requires an element dtype")
             # Array subtypes with legacy decoders still supply their own layout.
             value, data = cls.dissect(data)
         else:

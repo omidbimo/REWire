@@ -89,8 +89,7 @@ class Object0x0002(CIPObjectCommon):
             embedded_instance_id, embedded_attribute_id=None, embedded_data=b'', rsp_dt=None):
 
         embed_req = MessageRouterRequest(service=embedded_service_id)
-        embed_req.request_path.add_application_path(embedded_class_id,
-                embedded_instance_id, embedded_attribute_id)
+        embed_req.request_path += RequestPath(embedded_class_id, embedded_instance_id, embedded_attribute_id)
         embed_req.request_data = embedded_data
         embed_req = embed_req.pack()
         # 2 bytes: sequence_count

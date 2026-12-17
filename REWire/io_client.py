@@ -393,7 +393,7 @@ class DTLSClient(ExplicitTransport):
         if ekey is not None:
             mr_req.request_path += ekey
 
-        mr_req.request_path.add_application_path(class_id, instance_id, attribute_id)
+        mr_req.request_path += RequestPath(class_id, instance_id, attribute_id)
         mr_req.request_data = data
         self.seq_number = self.seq_number + 1
 

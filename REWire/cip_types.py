@@ -524,29 +524,37 @@ class STRINGI(ARRAY):
             packed = self.language.pack()
             packed += self.encoding.pack()
             packed += self.charset.pack()
-            packed += self.string.pack()
-            return packed
+            string_data = self.string.pack()
+            if self.encoding == STRING._id:
+                packed += UINT(len(string_data)).pack()
+            return packed + string_data
+
+        @classmethod
+        def unpack_prefix(cls, bstream, *, length=None):
+            data, remaining = _split_prefix(bstream, length)
+            language, data = BYTES.unpack_prefix(data, length=3)
+            encoding, data = USINT.unpack_prefix(data)
+            charset, data = UINT.unpack_prefix(data)
+
+            if encoding == STRING._id:
+                string_size, data = UINT.unpack_prefix(data)
+                string, data = STRING.unpack_prefix(data, length=string_size)
+            elif encoding == SHORT_STRING._id:
+                string, data = SHORT_STRING.unpack_prefix(data)
+            elif encoding in (STRING2._id, STRINGN._id):
+                raise NotImplementedError(f"STRINGI encoding 0x{encoding:02X} is not supported")
+            else:
+                raise ValueError(f"Unknown string type 0x{encoding:02X} in STRINGI data")
+
+            entry = cls(string, language, encoding, charset)
+            if length is None:
+                return entry, data
+            _reject_trailing_bytes(data, cls)
+            return entry, remaining
 
         @classmethod
         def dissect(cls, bstream):
-            language, bstream = BYTES.dissect(bstream, 3)
-            # String type
-            encoding, bstream = USINT.dissect(bstream)
-            # Char set
-            charset, bstream = UINT.dissect(bstream)
-
-            string = ""
-            if encoding == 0xD0:
-                string, bstream = STRING.dissect(bstream)
-            elif encoding == 0xD5:
-                string, bstream = STRING2.dissect(bstream)
-            elif encoding == 0xD9:
-                string, bstream = STRINGN.dissect(bstream)
-            elif encoding == 0xDA:
-                string, bstream = SHORT_STRING.dissect(bstream)
-            else:
-                raise Exception(f"Unknown string type 0x{encoding:02X} in STRINGI data")
-            return cls(string, language, encoding, charset), bstream
+            return cls.unpack_prefix(bstream)
 
         def __str__(self):
             return f" '{self.string}, '{self.language}', 0x{self.encoding:02X}, {self.charset}'"
@@ -559,9 +567,18 @@ class STRINGI(ARRAY):
         return packed + super(STRINGI, self).pack()
 
     @classmethod
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        entry_count, data = USINT.unpack_prefix(data)
+        value, data = super().unpack_prefix(data, dtype=cls.Entry, count=entry_count)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
+
+    @classmethod
     def dissect(cls, bstream):
-        entry_count, bstream = USINT.dissect(bstream)
-        return super().dissect(bstream, dtype=STRINGI.Entry, length=entry_count)
+        return cls.unpack_prefix(bstream)
 
 
 class CIP_SEGMENT(Packet):

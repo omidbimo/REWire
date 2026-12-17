@@ -582,13 +582,17 @@ class CIP_SEGMENT(Packet):
         raise NotImplementedError
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream)
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream)
         segment_type = (type_format & cls.SEGMENT_TYPE_MASK) >> 5
         if segment_type == CIP_SEGMENT.SEGMENT_TYPE_LOGICAL:
-            return LOGICAL_SEGMENT.dissect(bstream, padded)
+            return LOGICAL_SEGMENT.unpack_prefix(bstream, padded=padded)
         else:
             raise Exception(f"Unexpected segment type {segment_type} when unpacking {cls.__name__}!")
+
+    @classmethod
+    def dissect(cls, bstream, padded=False):
+        return cls.unpack_prefix(bstream, padded=padded)
 
     def __len__(self):
         return len(self.pack())
@@ -657,12 +661,12 @@ class LOGICAL_SEGMENT(CIP_SEGMENT):
         return packed
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         if ((type_format & cls.LOGICAL_TYPE_MASK) >> 2) == cls.TYPE_SPECIAL:
-            return ELECTRONIC_KEY_SEGMENT.dissect(bstream)
+            return ELECTRONIC_KEY_SEGMENT.unpack_prefix(bstream)
 
-        type_format, bstream = USINT.dissect(bstream)
+        type_format, bstream = USINT.unpack_prefix(bstream)
 
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
 
@@ -677,15 +681,15 @@ class LOGICAL_SEGMENT(CIP_SEGMENT):
 
         logical_format = type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK
         if logical_format == LOGICAL_SEGMENT.FORMAT_8_BIT:
-            value, bstream = USINT.dissect(bstream)
+            value, bstream = USINT.unpack_prefix(bstream)
         if logical_format == LOGICAL_SEGMENT.FORMAT_16_BIT:
             if padded is True:
-                _, bstream = USINT.dissect(bstream)
-            value, bstream = UINT.dissect(bstream)
+                _, bstream = USINT.unpack_prefix(bstream)
+            value, bstream = UINT.unpack_prefix(bstream)
         if logical_format == LOGICAL_SEGMENT.FORMAT_32_BIT:
             if padded is True:
-                _, bstream = USINT.dissect(bstream)
-            value, bstream = UDINT.dissect(bstream)
+                _, bstream = USINT.unpack_prefix(bstream)
+            value, bstream = UDINT.unpack_prefix(bstream)
 
         if logical_type == cls.TYPE_CLASS_ID:
             return CLASS_ID_SEGMENT(value, logical_format), bstream
@@ -719,13 +723,13 @@ class CLASS_ID_SEGMENT(LOGICAL_SEGMENT):
         super().__init__(value, LOGICAL_SEGMENT.TYPE_CLASS_ID, logical_format)
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
         if logical_type != cls.TYPE_CLASS_ID:
             raise Exception(f"Unexpected segment type {logical_type} when unpacking {cls.__name__}!")
 
-        return super(CLASS_ID_SEGMENT, cls).dissect(bstream, padded)
+        return super(CLASS_ID_SEGMENT, cls).unpack_prefix(bstream, padded=padded)
 
     def __repr__(self):
         return f"{self.__class__.__name__}(value=0x{self.value:01X}, logical_format=0x{(self.type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK):01X})"
@@ -746,13 +750,13 @@ class INSTANCE_ID_SEGMENT(LOGICAL_SEGMENT):
         super().__init__(value, LOGICAL_SEGMENT.TYPE_INSTANCE_ID, logical_format)
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
         if logical_type != cls.TYPE_INSTANCE_ID:
             raise Exception(f"Unexpected segment type {logical_type} when unpacking {cls.__name__}!")
 
-        return super().dissect(bstream, padded)
+        return super().unpack_prefix(bstream, padded=padded)
 
     def __repr__(self):
         return f"{self.__class__.__name__}(value=0x{self.value:01X}, logical_format=0x{(self.type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK):01X})"
@@ -773,13 +777,13 @@ class ATTRIBUTE_ID_SEGMENT(LOGICAL_SEGMENT):
         super().__init__(value, LOGICAL_SEGMENT.TYPE_ATTRIBUTE_ID, logical_format)
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
         if logical_type != cls.TYPE_ATTRIBUTE_ID:
             raise Exception(f"Unexpected segment type {logical_type} when unpacking {cls.__name__}!")
 
-        return super().dissect(bstream, padded)
+        return super().unpack_prefix(bstream, padded=padded)
 
     def __repr__(self):
         return f"{self.__class__.__name__}(value=0x{self.value:01X}, logical_format=0x{(self.type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK):01X})"
@@ -800,13 +804,13 @@ class MEMBER_ID_SEGMENT(LOGICAL_SEGMENT):
         super().__init__(value, LOGICAL_SEGMENT.TYPE_MEMBER_ID, logical_format)
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
         if logical_type != cls.TYPE_MEMBER_ID:
             raise Exception("Unexpected segment type {} when unpacking {}!".format(logical_type, cls.__name__))
 
-        return super().dissect(bstream, padded)
+        return super().unpack_prefix(bstream, padded=padded)
 
     def __repr__(self):
         return f"{self.__class__.__name__}(value=0x{self.value:01X}, logical_format=0x{(self.type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK):01X})"
@@ -827,13 +831,13 @@ class CONNECTION_POINT_SEGMENT(LOGICAL_SEGMENT):
         super().__init__(value, LOGICAL_SEGMENT.TYPE_CONNECTION_POINT, logical_format)
 
     @classmethod
-    def dissect(cls, bstream, padded=False):
-        type_format, _ = USINT.dissect(bstream) # Do not consume the byte yet
+    def unpack_prefix(cls, bstream, *, padded=False):
+        type_format, _ = USINT.unpack_prefix(bstream) # Do not consume the byte yet
         logical_type = (type_format & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2
         if logical_type != cls.TYPE_CONNECTION_POINT:
             raise Exception("Unexpected segment type {} when unpacking {}!".format(logical_type, cls.__name__))
 
-        return super().dissect(bstream, padded)
+        return super().unpack_prefix(bstream, padded=padded)
 
     def __repr__(self):
         return f"{self.__class__.__name__}(value=0x{self.value:01X}, logical_format=0x{(self.type_format & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK):01X})"
@@ -864,18 +868,22 @@ class ELECTRONIC_KEY_SEGMENT(LOGICAL_SEGMENT):
         return packed
 
     @classmethod
-    def dissect(cls, bstream):
+    def unpack_prefix(cls, bstream):
         try:
-            return ELECTRONIC_KEY_4.dissect(bstream)
+            return ELECTRONIC_KEY_4.unpack_prefix(bstream)
         except TypeError:
             pass
 
         try:
-            return ELECTRONIC_KEY_5.dissect(bstream)
+            return ELECTRONIC_KEY_5.unpack_prefix(bstream)
         except TypeError:
             pass
 
         raise TypeError("Unable to unpack an Electronic Key from bstream!")
+
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
 
     def __len__(self):
         return len(self.pack())
@@ -886,20 +894,20 @@ class ELECTRONIC_KEY_4(ELECTRONIC_KEY_SEGMENT):
         super(ELECTRONIC_KEY_4, self).__init__(ELECTRONIC_KEY_SEGMENT.FORMAT_REQUIRED, vendor_id, device_type, product_code, major_rev, minor_rev)
 
     @classmethod
-    def dissect(cls, bstream):
-        segment_id, bstream = USINT.dissect(bstream)
+    def unpack_prefix(cls, bstream):
+        segment_id, bstream = USINT.unpack_prefix(bstream)
         if ((segment_id & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2) != LOGICAL_SEGMENT.TYPE_SPECIAL or (segment_id & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK) != 0:
             raise TypeError(f"Unexpected segment type {segment_id} when unpacking {cls.__name__}!")
 
-        key_format, bstream = USINT.dissect(bstream)
+        key_format, bstream = USINT.unpack_prefix(bstream)
         if key_format != ELECTRONIC_KEY_SEGMENT.FORMAT_REQUIRED:
             raise ValueError(f"Unexpected Electronic Format! expected:0x04, got:0x{key_format:02X}")
 
-        vendor_id, bstream = UINT.dissect(bstream)
-        device_type, bstream = UINT.dissect(bstream)
-        product_code, bstream = UINT.dissect(bstream)
-        major_rev, bstream = BYTE.dissect(bstream)
-        minor_rev, bstream = BYTE.dissect(bstream)
+        vendor_id, bstream = UINT.unpack_prefix(bstream)
+        device_type, bstream = UINT.unpack_prefix(bstream)
+        product_code, bstream = UINT.unpack_prefix(bstream)
+        major_rev, bstream = BYTE.unpack_prefix(bstream)
+        minor_rev, bstream = BYTE.unpack_prefix(bstream)
         return cls(vendor_id, device_type, product_code, major_rev, minor_rev), bstream
 
     def __repr__(self):
@@ -921,21 +929,21 @@ class ELECTRONIC_KEY_5(ELECTRONIC_KEY_SEGMENT):
         return super().pack() + UDINT(self.serial_number).pack()
 
     @classmethod
-    def dissect(cls, bstream):
-        segment_id, bstream = USINT.dissect(bstream)
+    def unpack_prefix(cls, bstream):
+        segment_id, bstream = USINT.unpack_prefix(bstream)
         if ((segment_id & LOGICAL_SEGMENT.LOGICAL_TYPE_MASK) >> 2) != LOGICAL_SEGMENT.TYPE_SPECIAL or (segment_id & LOGICAL_SEGMENT.LOGICAL_FORMAT_MASK) != 0:
             raise TypeError(f"Unexpected segment type {segment_id} when unpacking {cls.__name__}!")
 
-        key_format, bstream = USINT.dissect(bstream)
+        key_format, bstream = USINT.unpack_prefix(bstream)
         if key_format != ELECTRONIC_KEY_SEGMENT.FORMAT_OPTIONAL:
             raise ValueError(f"Unexpected Electronic Format! expected:0x04, got:0x{key_format:02X}")
 
-        vendor_id, bstream = UINT.dissect(bstream)
-        device_type, bstream = UINT.dissect(bstream)
-        product_code, bstream = UINT.dissect(bstream)
-        major_rev, bstream = BYTE.dissect(bstream)
-        minor_rev, bstream = BYTE.dissect(bstream)
-        serial_number, bstream = UDINT.dissect(bstream)
+        vendor_id, bstream = UINT.unpack_prefix(bstream)
+        device_type, bstream = UINT.unpack_prefix(bstream)
+        product_code, bstream = UINT.unpack_prefix(bstream)
+        major_rev, bstream = BYTE.unpack_prefix(bstream)
+        minor_rev, bstream = BYTE.unpack_prefix(bstream)
+        serial_number, bstream = UDINT.unpack_prefix(bstream)
         return cls(vendor_id, device_type, product_code, major_rev, minor_rev, serial_number), bstream
 
     def __repr__(self):
@@ -974,27 +982,29 @@ class PackedEPATH(EPATH):
         super().__init__(segments or [])
 
     @classmethod
-    def dissect(cls, bstream):
-        path_size, bstream = USINT.dissect(bstream)
+    def unpack_prefix(cls, bstream, *, length=None):
+        path_words, data = USINT.unpack_prefix(bstream)
+        path_size = 2 * path_words
+        size = USINT.wire_size + path_size
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
+
+        path_data, remaining = _split_prefix(data, path_size)
         path = cls()
+        while path_data:
+            segment, path_data = CIP_SEGMENT.unpack_prefix(path_data, padded=False)
+            path.append(segment)
+        return path, remaining
 
-        path_size *= 2
-        while path_size > 0:
-            segment, bstream = CIP_SEGMENT.dissect(bstream, padded=False)
-            path += segment
-            path_size -= len(segment)
-
-        return path, bstream
+    @classmethod
+    def dissect(cls, bstream):
+        return cls.unpack_prefix(bstream)
 
     def __len__(self):
-        """
-        EPATH len requires special handling.
-        """
-        length = 0
-        for segment in self:
-            length += len(segment.pack())
-            assert length % 2 == 0
-        return length // 2  # Word size of the path
+        length = sum(len(segment.pack()) for segment in self)
+        if length % 2:
+            raise ValueError("PackedEPATH must contain a whole number of words")
+        return length // 2
 
 
 class PaddedEPATH(EPATH):
@@ -1022,7 +1032,7 @@ class PaddedEPATH(EPATH):
         path_data, remaining = _split_prefix(data, path_size)
         path = cls()
         while path_data:
-            segment, path_data = CIP_SEGMENT.dissect(path_data, padded=True)
+            segment, path_data = CIP_SEGMENT.unpack_prefix(path_data, padded=True)
             path.append(segment)
         return path, remaining
 

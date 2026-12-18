@@ -15,6 +15,7 @@ from .common_packet_format import (
     CPFId,
     CPFItem,
     CIPIdentityItem,
+    ListServicesItem,
     CIPSecurityItem,
     EtherNetIPCapabilityItem,
     EtherNetIPUsageItem,
@@ -380,41 +381,36 @@ def nop(socket_: RWSocket) -> None:
     socket_.send(req)
 
 
-def list_services_unpack_response(rsp_data, time_ref):
-    services = []
-    for data, sender_addr, timestamp in rsp_data:
-
+def _discovery_replies(rsp_data, command, time_ref):
+    for data, sender_address, timestamp in rsp_data:
         header, _ = EncapsulationHeader.unpack_prefix(data)
-
-        if header.command != EncapsulationCommands.LIST_SERVICES:
-            logger.warning("Unexpected response to List Services request!" +
-                " expected:0x{:02X}, got:0x{:02X}".format(
-                EncapsulationCommands.LIST_SERVICES, header.command))
+        if header.command != command:
+            logger.warning("Expected discovery command 0x%04X, got 0x%04X", command, header.command)
             continue
-
-        encap_rsp = ListServicesResponse.unpack(data)
-
-        # There might be several encap_data from multiple devices.
-        logger.debug("Received ListServices from {} with {:04.3f} sec delay.".format(
-            sender_addr, timestamp - time_ref))
-
-        cpf = CPF.unpack(encap_rsp.encap_data)
-
-        if cpf.item_count > 1:
-            logger.warning("Unexpected number of items ({}) in List Services response.".format(cpf.item_count))
-
-        for item in cpf:
-            if item.type_id == CPFId.LIST_SERVICES:
-                services.append((item, sender_addr, timestamp - time_ref))
-                continue
-
-            # Unexpected CPF item! Ignore the item.
-            logger.error("Invalid item in CPF packet!" +
-                "0x{:02X}".format(item.type_id))
-    return services
+        if header.status != 0:
+            raise EncapsulationError(header.status)
+        reply = EncapsulationPacket.unpack(data)
+        yield reply.encap_data, sender_address, timestamp - time_ref
 
 
-def list_services(socket_: RWSocket):
+@dataclass(frozen=True)
+class ListServicesResult:
+    sender_address: tuple[str, int]
+    delay_seconds: float
+    services: tuple[ListServicesItem, ...]
+
+
+def list_services_unpack_response(rsp_data, time_ref) -> list[ListServicesResult]:
+    results = []
+    for payload, address, delay in _discovery_replies(
+        rsp_data, EncapsulationCommands.LIST_SERVICES, time_ref
+    ):
+        services = tuple(item for item in CPF.unpack(payload) if isinstance(item, ListServicesItem))
+        results.append(ListServicesResult(address, delay, services))
+    return results
+
+
+def list_services(socket_: RWSocket) -> list[ListServicesResult]:
     reset_encapsulation_inactivity(socket_)
     req = ListServicesRequest(sender_context=SenderContext(500)).pack()
 
@@ -538,13 +534,38 @@ def list_identity(socket_: RWSocket, max_delay_ms=500) -> list[ListIdentityResul
     return list_identity_unpack_response(network_rsp, t_send)
 
 
-def list_interfaces(socket_: RWSocket):
-    reset_encapsulation_inactivity(socket_)
-    req = ListInterfacesRequest(sender_context=SenderContext(500)).pack()
+@dataclass(frozen=True)
+class ListInterfaceItem:
+    type_id: int
+    data: bytes
 
-    socket_.send(req)
+
+@dataclass(frozen=True)
+class ListInterfacesResult:
+    sender_address: tuple[str, int]
+    delay_seconds: float
+    interfaces: tuple[ListInterfaceItem, ...]
+
+
+def list_interfaces(socket_: RWSocket) -> list[ListInterfacesResult]:
+    reset_encapsulation_inactivity(socket_)
+    socket_.send(ListInterfacesRequest(sender_context=SenderContext(500)).pack())
     t_send = time()
-    return list(_receive_frames(socket_, 1.0)) #TODO: list interfaces response
+    results = []
+    for payload, address, delay in _discovery_replies(
+        _receive_frames(socket_, 1.0), EncapsulationCommands.LIST_INTERFACES, t_send
+    ):
+        count, data = UINT.unpack_prefix(payload)
+        interfaces = []
+        for _ in range(count):
+            type_id, data = UINT.unpack_prefix(data)
+            size, data = UINT.unpack_prefix(data)
+            item_data, data = BYTES.unpack_prefix(data, length=size)
+            interfaces.append(ListInterfaceItem(type_id, bytes(item_data)))
+        if data:
+            raise ValueError(f"ListInterfaces response has {len(data)} trailing bytes")
+        results.append(ListInterfacesResult(address, delay, tuple(interfaces)))
+    return results
 
 
 def register_session_unpack_response(rsp_data, req_sender_context):

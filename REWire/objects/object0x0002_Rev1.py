@@ -47,7 +47,7 @@ class ObjectList(Packet):
         items = self.classes
         if not isinstance(items, ARRAY) or items.dtype is not UINT:
             items = ARRAY(dtype=UINT, items=[UINT(item) for item in items])
-        count = UINT(len(items))
+        count = UINT(items.item_count)
         data = items.pack()
         self.number = count
         return count.pack() + data

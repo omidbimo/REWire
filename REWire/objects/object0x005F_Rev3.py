@@ -42,7 +42,7 @@ class CertificateList(ARRAY):
         super().__init__(dtype=CertificateNameAndPath, items=certificates)
 
     def pack(self):
-        return USINT.pack(len(self)) + self.pack()
+        return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def dissect(self, bstream):

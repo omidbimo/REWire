@@ -46,7 +46,7 @@ class CipherSuites(ARRAY):
         super().__init__(CipherSuite, ciphers)
 
     def pack(self):
-        return USINT(len(self)).pack() + self.pck()
+        return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def dissect(cls, bstream):
@@ -163,7 +163,7 @@ class PSK(Packet):
 class PreSharedKeys(ARRAY):
 
     def pack(self):
-        return USINT(len(self)).pack() + self.pack()
+        return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def dissect(cls, bstream):
@@ -173,7 +173,7 @@ class PreSharedKeys(ARRAY):
 
 class CertificatesPath(ARRAY):
     def pack(self):
-        return USINT(len(self)) + self.pack()
+        return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def dissect(cls, bstream):

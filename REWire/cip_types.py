@@ -242,6 +242,16 @@ class ARRAY(list):
         self._validate_items(items)
         super().__init__(items)
 
+    @property
+    def item_count(self):
+        return list.__len__(self)
+
+    def __bool__(self):
+        return self.item_count != 0
+
+    def __len__(self):
+        return len(self.pack())
+
     def _validate_item(self, item):
         if self.dtype and not isinstance(item, self.dtype):
             raise TypeError(f"CipARRAY expects {self.dtype.__name__}, got {type(item).__name__}")
@@ -441,9 +451,16 @@ class SHORT_STRING(str):
     def __new__(cls, value=""):
         if not isinstance(value, str):
             raise TypeError(f"CIP type requires an str, got {type(value).__name__}")
-        if len(value) > cls._max_len:
-            raise ValueError(f"CipSHORT_STRING length {len(value)} exceeds max [{cls._max_len}]")
+        size = str.__len__(value)
+        if size > cls._max_len:
+            raise ValueError(f"SHORT_STRING length {size} exceeds max [{cls._max_len}]")
         return super().__new__(cls, value)
+
+    def __len__(self):
+        return USINT.wire_size + str.__len__(self)
+
+    def __bool__(self):
+        return str.__len__(self) != 0
 
     def pack(self):
         data = self.encode("ascii")
@@ -563,7 +580,7 @@ class STRINGI(ARRAY):
             return f"{self.__class__.__name__}('{self.string}', '{self.language}', 0x{self.encoding:02X}, {self.charset})"
 
     def pack(self):
-        packed = USINT(len(self)).pack()
+        packed = USINT(self.item_count).pack()
         return packed + super(STRINGI, self).pack()
 
     @classmethod

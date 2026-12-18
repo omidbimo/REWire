@@ -414,8 +414,15 @@ class EPATH:
     def __getitem__(self, index):
         return self._segments[index]
 
-    def __len__(self):
+    @property
+    def segment_count(self):
         return len(self._segments)
+
+    def __bool__(self):
+        return bool(self._segments)
+
+    def __len__(self):
+        return len(self.pack())
 
     def append(self, segment):
         if not isinstance(segment, CIPSegment):

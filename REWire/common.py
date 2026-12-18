@@ -172,7 +172,7 @@ class AttributeList(Packet):
         attributes = self.attributes
         if not isinstance(attributes, ARRAY) or attributes.dtype is not UINT:
             attributes = ARRAY(dtype=UINT, items=[UINT(item) for item in attributes])
-        count = UINT(len(attributes))
+        count = UINT(attributes.item_count)
         data = attributes.pack()
         self.number_of_attributes = count
         return count.pack() + data
@@ -206,7 +206,7 @@ class ServiceList(Packet):
         items = self.services
         if not isinstance(items, ARRAY) or items.dtype is not UINT:
             items = ARRAY(dtype=UINT, items=[UINT(item) for item in items])
-        count = UINT(len(items))
+        count = UINT(items.item_count)
         data = items.pack()
         self.number_of_services = count
         return count.pack() + data

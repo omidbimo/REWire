@@ -82,7 +82,7 @@ class CPF(ARRAY):
         super().__init__(dtype=CPFItem, items=items)
 
     def pack(self):
-        return UINT(len(self)).pack() + super().pack()
+        return UINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def unpack(cls, bstream):

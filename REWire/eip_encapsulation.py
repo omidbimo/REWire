@@ -391,8 +391,8 @@ def list_services_unpack_response(rsp_data, time_ref):
 
         cpf = CPF.unpack(encap_rsp.encap_data)
 
-        if len(cpf) > 1:
-            logger.warning("Unexpected number of items ({}) in List Services response.".format(len(cpf)))
+        if cpf.item_count > 1:
+            logger.warning("Unexpected number of items ({}) in List Services response.".format(cpf.item_count))
 
         for item in cpf:
             if item.type_id == CPFId.LIST_SERVICES:

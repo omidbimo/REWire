@@ -19,7 +19,7 @@ class ExtendedStatus(ARRAY):
         super().__init__(UINT, items)
 
     def pack(self):
-        return USINT(len(self)).pack() + super().pack()
+        return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
     def unpack(cls, bstream):

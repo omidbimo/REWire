@@ -149,7 +149,8 @@ class Packet(metaclass=MetaPacket):
         return value
 
     def __len__(self):
-        return sum(len(getattr(self, field.name)) for field in self._fields)
+        """Return the encoded byte count, including field prefixes and padding."""
+        return len(self.pack())
 
     def __repr__(self):
         return "{}({})".format(self.__class__.__name__,

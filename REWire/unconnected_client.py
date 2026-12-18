@@ -129,7 +129,7 @@ class UnconnectedClient(ExplicitTransport):
         if rsp_mr.general_status != 0:
             raise CIPError(rsp_mr.general_status, rsp_mr.extended_status)
 
-        if len(rsp_cpf) > 2:
+        if rsp_cpf.item_count > 2:
             return (rsp_mr.response_data,
                     rsp_cpf.get_item(CPFId.SOCKADDR_INFO_O2T),
                     rsp_cpf.get_item(CPFId.SOCKADDR_INFO_T2O),

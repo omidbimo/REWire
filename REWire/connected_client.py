@@ -320,7 +320,7 @@ class ConnectedClient(ExplicitTransport):
 
         self.watchdog.reset()
 
-        if len(rsp_cpf) > 2:
+        if rsp_cpf.item_count > 2:
             # The response CPF may contain two Socket Address Info items.
             # Pass these, together with the MR data, to the upper layer
             # which may be handling a Forward_Open response.

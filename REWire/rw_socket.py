@@ -41,6 +41,11 @@ DefaultCipherList = [
 SOL_SECURITY = Enum("SocketOptionLevel", "SECURITY").SECURITY
 
 
+def _log_payload(message, payload):
+    if logger.isEnabledFor(logging.DEBUG):
+        logger.debug("%s\n%s", message, utils.hex_dump(payload))
+
+
 class SecurityOption(Enum):
     """Pre-connect options for SOL_SECURITY.
 
@@ -132,7 +137,7 @@ class RW_TCPSocket(RWSocket):
 
     def send(self, payload):
         self._socket.sendall(payload)
-        logger.debug("Data sent\n{}".format(utils.hex_dump(payload)))
+        _log_payload("Data sent", payload)
 
     def receive(self, timeout: float=1.0):
         deadline = time.monotonic() + timeout
@@ -156,7 +161,7 @@ class RW_TCPSocket(RWSocket):
             if not data:
                 self._socket.close()
                 return []
-            logger.debug("Data received\n{}".format(utils.hex_dump(data)))
+            _log_payload("Data received", data)
             return [(data, self._socket.getpeername(), time.time())]
 
     def close(self):
@@ -348,7 +353,7 @@ class RW_UDPSocket(RWSocket):
 
     def send(self, payload) -> None:
         self._socket.sendto(payload, self._server_address)
-        logger.debug("Data sent\n{}".format(utils.hex_dump(payload)))
+        _log_payload("Data sent", payload)
 
     def receive(self, timeout: float=2.0):
         rsp = []
@@ -358,7 +363,7 @@ class RW_UDPSocket(RWSocket):
                 self._socket.settimeout(timeout - (time.time() - t_start))
                 data, addr = self._socket.recvfrom(65535)
                 rsp.append((bytearray(data), addr, time.time()))
-                logger.debug("Data received\n{}".format(utils.hex_dump(data)))
+                _log_payload("Data received", data)
                 if not self._broadcast:
                     break
             except socket.timeout:
@@ -382,7 +387,7 @@ class RW_DTLSSocket(_SecureSocket, RW_UDPSocket):
         if not self.handshake_done:
             raise OSError("The secure socket is not connected")
         self._socket.sendall(payload)
-        logger.debug("Data sent\n{}".format(utils.hex_dump(payload)))
+        _log_payload("Data sent", payload)
 
     def receive(self, timeout: float=1.0):
         if not self.handshake_done:
@@ -396,7 +401,7 @@ class RW_DTLSSocket(_SecureSocket, RW_UDPSocket):
                 self._socket.shutdown(socket.SHUT_WR | socket.SHUT_RD)
                 self._socket.close()
             else:
-                logger.debug("Data received\n{}".format(utils.hex_dump(data)))
+                _log_payload("Data received", data)
                 rsp.append((data, self._socket.getpeername(), time.time()))
         return rsp
 

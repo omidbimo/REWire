@@ -243,13 +243,12 @@ class Object0x005E(CIPObjectCommon):
         )
 
     def get_attributes_all(self, instance_id):
-        gaa_attr_list = []
         if instance_id == 0:
-            all_gga_attr_list = [1, 2, 6, 7]
+            attributes = (1, 2, 6, 7)
         else:
-            all_gga_attr_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17]
+            attributes = (1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 17)
 
-        return super(Object0x005E, self).get_attributes_all(instance_id, all_gga_attr_list)
+        return super().get_attributes_all(instance_id, attributes, required_count=len(attributes))
 
     def begin_config(self):
         self.client.cip_service(self.services.BEGIN_CONFIG, self.class_id, 1)

@@ -76,13 +76,12 @@ class Object0x005F(CIPObjectCommon):
         )
 
     def get_attributes_all(self, instance_id):
-        gaa_attr_list = []
         if instance_id == 0:
-            all_gga_attr_list = [1, 2, 6, 7, 8, 9, 10]
+            attributes = (1, 2, 6, 7, 8, 9, 10)
         else:
-            all_gga_attr_list = [1, 2, 3, 4, 5]
+            attributes = (1, 2, 3, 4, 5)
 
-        return super().get_attributes_all(instance_id, all_gga_attr_list)
+        return super().get_attributes_all(instance_id, attributes, required_count=len(attributes))
 
     def create(self, name):
         return self.client.cip_service(Services.CREATE, class_id=self.class_id,

@@ -74,14 +74,17 @@ class Object0x0001(CIPObjectCommon):
         )
 
     def get_attributes_all(self, instance_id):
-        gaa_attr_list = []
         if instance_id == 0:
-            all_gga_attr_list = [1, 2, 6, 7]
-        else:
-            all_gga_attr_list = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 14, 19, 20, 21, 22, 33, 34, 37, 38]
+            class_attributes = (1, 2, 6, 7)
+            return super().get_attributes_all(
+                instance_id, class_attributes, required_count=len(class_attributes)
+            )
 
-        return super().get_attributes_all(instance_id, all_gga_attr_list)
-
+        required = (1, 2, 3, 4, 5, 6, 7)
+        extensions = (8, 9, 10, 11, 14, 19, 20, 21, 22, 33, 34, 37, 38)
+        return super().get_attributes_all(
+            instance_id, required + extensions, required_count=len(required)
+        )
 
     def reset(self, instance_id=0, type=0):
         self.client.cip_service(self.services.RESET, self.class_id,

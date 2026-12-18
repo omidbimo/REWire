@@ -6,6 +6,7 @@ logging.basicConfig(level=logging.INFO,
     format='%(asctime)s - %(name)s.%(levelname)-8s %(message)s')
 logger = logging.getLogger(__name__)
 
+from ..cip_types import BYTES
 from ..common import CIPServiceId
 
 
@@ -49,20 +50,33 @@ class CIPObjectCommon:
                 self.class_id, instance_id, attribute_id, data=data)
 
 
-    def get_attributes_all(self, instance_id, gaa_attr_id_list: list):
-        gaa_dict = {}
-        gaa = self.client.get_attributes_all(class_id=self.class_id, instance_id=instance_id)
+    def get_attributes_all(self, instance_id, gaa_attr_id_list, *, required_count=0):
+        values = {}
+        remaining = self.client.get_attributes_all(class_id=self.class_id, instance_id=instance_id)
 
-        for attribute_id in gaa_attr_id_list:
-            if len(gaa) == 0:
+        for index, attribute_id in enumerate(gaa_attr_id_list):
+            if not remaining:
+                if index < required_count:
+                    raise ValueError(f"Get_Attributes_All response is missing attribute {attribute_id}")
                 break
-            attr_dt = self.get_attr_type(instance_id, attribute_id)
-            val, gaa = attr_dt.unpack_prefix(gaa)
-            gaa_dict.update({attribute_id: val})
 
-        if len(gaa) != 0:
-            raise Exception("Unexpected {} bytes excess data in the get_attributes_all response.".format(len(gaa)))
-        return gaa_dict
+            dtype = self.get_attr_type(instance_id, attribute_id)
+            unpack_prefix = getattr(dtype, "unpack_prefix", None)
+            if unpack_prefix is None:
+                raise NotImplementedError(f"No decoder for Get_Attributes_All attribute {attribute_id}")
+
+            if index + 1 < len(gaa_attr_id_list) and issubclass(dtype, BYTES) and dtype.wire_size is None:
+                raise NotImplementedError(f"No response field boundary for Get_Attributes_All attribute {attribute_id}")
+
+            try:
+                values[attribute_id], remaining = unpack_prefix(remaining)
+            except ValueError as exc:
+                raise ValueError(f"Invalid Get_Attributes_All attribute {attribute_id}: {exc}") from exc
+
+        if remaining:
+            raise ValueError(f"Unexpected {len(remaining)} trailing bytes in Get_Attributes_All response")
+        return values
+
 
 class CIPObjectFactory:
 

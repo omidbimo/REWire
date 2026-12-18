@@ -27,10 +27,9 @@ class Object0x0063(CIPObjectCommon):
         )
 
     def get_attributes_all(self, instance_id):
-        gaa_attr_list = []
         if instance_id == 0:
-            all_gga_attr_list = [1, 2, 3, 6, 7, 8, 9, 10, 11]
+            attributes = (1, 2, 3, 6, 7, 8, 9, 10, 11)
         else:
-            all_gga_attr_list = [1, 2]
+            attributes = (1, 2)
 
-        return super().get_attributes_all(instance_id, all_gga_attr_list)
+        return super().get_attributes_all(instance_id, attributes, required_count=len(attributes))

@@ -103,10 +103,6 @@ class CIPInt(int):
         return cls(int.from_bytes(data, byte_order, signed=cls._min < 0)), remaining
 
     @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
-    @classmethod
     def unpack(cls, bstream, *, byte_order="little"):
         value, remaining = cls.unpack_prefix(bstream, byte_order=byte_order)
         _reject_trailing_bytes(remaining, cls)
@@ -307,36 +303,23 @@ class ARRAY(list):
     def unpack_prefix(cls, bstream, *, dtype=None, count=None, length=None):
         data, remaining = _split_prefix(bstream, length)
         if dtype is None:
-            if cls is ARRAY or count is not None:
-                raise TypeError("ARRAY decoding requires an element dtype")
-            # Array subtypes with legacy decoders still supply their own layout.
-            value, data = cls.dissect(data)
-        else:
-            if count is not None and count < 0:
-                raise ValueError(f"{cls.__name__}: negative element count {count}")
-            decode = getattr(dtype, "unpack_prefix", None)
-            if decode is None:
-                decode = dtype.dissect
+            raise TypeError("ARRAY decoding requires an element dtype")
+        if count is not None and count < 0:
+            raise ValueError(f"{cls.__name__}: negative element count {count}")
 
-            items = []
-            while (count is None and data) or (count is not None and len(items) < count):
-                item, rest = decode(data)
-                if count is None and len(rest) >= len(data):
-                    raise ValueError(f"{dtype.__name__} did not consume any array bytes")
-                items.append(item)
-                data = rest
-            value = cls(dtype=dtype, items=items) if cls is ARRAY else cls(items)
+        items = []
+        while (count is None and data) or (count is not None and len(items) < count):
+            item, rest = dtype.unpack_prefix(data)
+            if count is None and len(rest) >= len(data):
+                raise ValueError(f"{dtype.__name__} did not consume any array bytes")
+            items.append(item)
+            data = rest
+        value = cls(dtype=dtype, items=items) if cls is ARRAY else cls(items)
 
         if length is None:
             return value, data
         _reject_trailing_bytes(data, cls)
         return value, remaining
-
-    @classmethod
-    def dissect(cls, bstream, dtype, length=None):
-        return ARRAY.unpack_prefix.__func__(
-            cls, bstream, dtype=dtype, count=length
-        )
 
     def __str__(self):
         return "[" + ", ".join(str(item) for item in self) + "]"
@@ -389,16 +372,6 @@ class BYTES(bytearray):
 
     @classmethod
     def unpack_prefix(cls, bstream, *, length=None):
-        length = cls._resolve_length(length)
-        if length is None:
-            return cls.dissect(bstream)
-        data, remaining = _split_prefix(bstream, length)
-        value, unused = cls.dissect(data)
-        _reject_trailing_bytes(unused, cls)
-        return value, remaining
-
-    @classmethod
-    def dissect(cls, bstream, length=None):
         data, remaining = _split_prefix(bstream, cls._resolve_length(length))
         return cls(data), remaining
 
@@ -418,10 +391,6 @@ class STRING(BYTES):
         #if isinstance(value, str):
         #    value = value.to_bytes(byteorder="little")
         super().__init__(value)
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls(bstream), bytes()
 
     def __str__(self):
         return "".join(f"{chr(octet)}" for octet in self)
@@ -480,10 +449,6 @@ class SHORT_STRING(str):
             raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
         data, remaining = _split_prefix(remaining, str_len)
         return cls(bytes(data).decode("latin-1")), remaining
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
 
     def __repr__(self):
         return f"{self.__class__.__name__}('{self}')"
@@ -569,10 +534,6 @@ class STRINGI(ARRAY):
             _reject_trailing_bytes(data, cls)
             return entry, remaining
 
-        @classmethod
-        def dissect(cls, bstream):
-            return cls.unpack_prefix(bstream)
-
         def __str__(self):
             return f" '{self.string}, '{self.language}', 0x{self.encoding:02X}, {self.charset}'"
 
@@ -592,10 +553,6 @@ class STRINGI(ARRAY):
             return value, data
         _reject_trailing_bytes(data, cls)
         return value, remaining
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
 
 
 _EPATH_EXPORTS = ('CIP_SEGMENT', 'LOGICAL_SEGMENT', 'CLASS_ID_SEGMENT', 'INSTANCE_ID_SEGMENT', 'ATTRIBUTE_ID_SEGMENT', 'MEMBER_ID_SEGMENT', 'CONNECTION_POINT_SEGMENT', 'ELECTRONIC_KEY_SEGMENT', 'ELECTRONIC_KEY_4', 'ELECTRONIC_KEY_5', 'EPATH', 'PackedEPATH', 'PaddedEPATH', 'RequestPath')

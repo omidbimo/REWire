@@ -1,3 +1,4 @@
+from ..rw_packet import _split_prefix, _reject_trailing_bytes
 from ..rw_packet import Field, Packet
 from ..cip_types import *
 from ..common import CIPClassAttributes, Revision, CIPServiceId
@@ -45,9 +46,14 @@ class CertificateList(ARRAY):
         return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
-    def dissect(self, bstream):
-        entry_count, bstream = USINT.dissect(bstream)
-        return super().dissect(bstream, CertificateNameAndPath, entry_count)
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        count, data = USINT.unpack_prefix(data)
+        value, data = super().unpack_prefix(data, dtype=CertificateNameAndPath, count=count)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
 
 class Object0x005F(CIPObjectCommon):
     class_id = 0x5F

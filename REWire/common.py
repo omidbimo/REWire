@@ -186,10 +186,6 @@ class AttributeList(Packet):
         attributes, remaining = ARRAY.unpack_prefix(remaining, dtype=UINT, count=count)
         return cls(count, attributes), remaining
 
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
 
 class ServiceList(Packet):
     _fields = (
@@ -223,10 +219,6 @@ class ServiceList(Packet):
             item, remaining = UINT.unpack_prefix(remaining)
             items.append(item)
         return cls(count, items), remaining
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
 
 
 class Revision(Packet):

@@ -78,8 +78,9 @@ class MetaPacket(type):
     def __new__(cls, name, bases, dict):
         fields = dict.get("_fields")
         if fields is not None:
-            fields = tuple(field if isinstance(field, Field) else
-                           Field(field[0], type(field[1]), field[1]) for field in fields)
+            fields = tuple(fields)
+            if not all(isinstance(field, Field) for field in fields):
+                raise TypeError(f"{name}: _fields must contain Field declarations")
             names = tuple(field.name for field in fields)
             if len(set(names)) != len(names):
                 raise TypeError(f"{name}: duplicate field names")
@@ -123,23 +124,15 @@ class Packet(metaclass=MetaPacket):
         return b"".join(packed_fields)
 
     @classmethod
-    def dissect(cls, bstream):
-        new_instance = cls()
-        for field in cls._fields:
-            decode = getattr(field.dtype, "unpack_prefix", None)
-            if decode is None:
-                decode = field.dtype.dissect
-            value, bstream = decode(bstream, **field.options())
-            setattr(new_instance, field.name, value)
-        return new_instance, bstream
-
-    @classmethod
     def unpack_prefix(cls, bstream, *, length=None):
-        if length is None:
-            return cls.dissect(bstream)
         data, remaining = _split_prefix(bstream, length)
-        value, unused = cls.dissect(data)
-        _reject_trailing_bytes(unused, cls)
+        value = cls()
+        for field in cls._fields:
+            item, data = field.dtype.unpack_prefix(data, **field.options())
+            setattr(value, field.name, item)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
         return value, remaining
 
     @classmethod

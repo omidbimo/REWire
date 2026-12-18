@@ -30,10 +30,6 @@ class CIPSegment(Packet):
         else:
             raise Exception(f"Unexpected segment type {segment_type} when unpacking {cls.__name__}!")
 
-    @classmethod
-    def dissect(cls, bstream, padded=False):
-        return cls.unpack_prefix(bstream, padded=padded)
-
     def __len__(self):
         return len(self.pack())
 
@@ -321,10 +317,6 @@ class ElectronicKeySegment(LogicalSegment):
 
         raise TypeError("Unable to unpack an Electronic Key from bstream!")
 
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
     def __len__(self):
         return len(self.pack())
 
@@ -492,10 +484,6 @@ class EPATH:
         path, remaining = cls.unpack_prefix(bstream)
         _reject_trailing_bytes(remaining, cls)
         return path
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
 
     def __repr__(self):
         return f"{type(self).__name__}({self._segments!r})"

@@ -17,14 +17,11 @@ class Semaphore(Packet):
 
 
 class ISO_639_2_lang(BYTES):
-    def __new__(cls, value=b"eng"):
-        if len(value) != 3:
-            raise Exception(f"Invalid ISO 639-2/T language: {value}")
-        return super().__new__(cls, value)
+    wire_size = 3
 
-    @classmethod
-    def dissect(cls, bstream):
-        return super().dissect(bstream, 3)
+    def __init__(self, value=b"eng"):
+        super().__init__(value)
+
 
 class Object0x0001(CIPObjectCommon):
     class_id = 0x01

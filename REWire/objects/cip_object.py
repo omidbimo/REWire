@@ -90,8 +90,8 @@ class CIPObjectCommon(metaclass = CIPObjectMeta):
         for attribute_id in gaa_attr_id_list:
             if len(gaa) == 0:
                 break
-            attr_dt = self.get_attr_type(instance_id, attribute_id)()
-            val, gaa = attr_dt.dissect(gaa)
+            attr_dt = self.get_attr_type(instance_id, attribute_id)
+            val, gaa = attr_dt.unpack_prefix(gaa)
             gaa_dict.update({attribute_id: val})
 
         if len(gaa) != 0:

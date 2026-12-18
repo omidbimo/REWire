@@ -1,8 +1,9 @@
+from ..rw_packet import _split_prefix, _reject_trailing_bytes
 import string
 import random
 from os import urandom
 
-from ..cip_types import Packet
+from ..rw_packet import Packet
 from ..cip_types import *
 from ..common import CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum import REnum
@@ -49,9 +50,14 @@ class CipherSuites(ARRAY):
         return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
-    def dissect(cls, bstream):
-        count, bstream = USINT.dissect(bstream)
-        return super().dissect(bstream, CipherSuite, count)
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        count, data = USINT.unpack_prefix(data)
+        value, data = super().unpack_prefix(data, dtype=CipherSuite, count=count)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
     """
     def __iadd__(self, other):
         if isinstance(other, CipherSuite):
@@ -141,12 +147,18 @@ class PSK(Packet):
                 self.psk_usage.pack()
 
     @classmethod
-    def dissect(cls, bstream):
-        psk_id, bstream = SHORT_STRING.dissect(bstream)
-        secret, bstream = SHORT_STRING.dissect(bstream)
-        usage, bstream = USINT.dissect(bstream)
-        instance = cls()
-        return instance, bstream
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        id_size, data = USINT.unpack_prefix(data)
+        identity, data = BYTES.unpack_prefix(data, length=id_size)
+        secret_size, data = USINT.unpack_prefix(data)
+        secret, data = BYTES.unpack_prefix(data, length=secret_size)
+        usage, data = USINT.unpack_prefix(data)
+        value = cls(identity, secret, usage)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
 
     def __eq__(self , other):
         return (self.size_of_psk_identity == other.size_of_psk_identity and
@@ -162,23 +174,39 @@ class PSK(Packet):
 
 class PreSharedKeys(ARRAY):
 
+    def __init__(self, items=None):
+        super().__init__(dtype=PSK, items=items)
+
     def pack(self):
         return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
-    def dissect(cls, bstream):
-        entry_count, bstream = USINT.unpack(bstream)
-        return super().dissect(bstream, PSK, entry_count)
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        count, data = USINT.unpack_prefix(data)
+        value, data = super().unpack_prefix(data, dtype=PSK, count=count)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
 
 
 class CertificatesPath(ARRAY):
+    def __init__(self, items=None):
+        super().__init__(dtype=PaddedEPATH, items=items)
+
     def pack(self):
         return USINT(self.item_count).pack() + super().pack()
 
     @classmethod
-    def dissect(cls, bstream):
-        entry_count, bstream = USINT.dissect(bstream)
-        return super().dissect(bstream, PaddedEPATH, entry_count)
+    def unpack_prefix(cls, bstream, *, length=None):
+        data, remaining = _split_prefix(bstream, length)
+        count, data = USINT.unpack_prefix(data)
+        value, data = super().unpack_prefix(data, dtype=PaddedEPATH, count=count)
+        if length is None:
+            return value, data
+        _reject_trailing_bytes(data, cls)
+        return value, remaining
 
 
 class Object0x005E(CIPObjectCommon):

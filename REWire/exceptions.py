@@ -35,10 +35,6 @@ class ExtendedStatus(ARRAY):
             raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
         return super().unpack_prefix(remaining, dtype=UINT, count=count)
 
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
     def __str__(self):
         return "["+",".join("0x{:02X}".format(err) for err in self)+"]"
 

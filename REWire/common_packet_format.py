@@ -72,10 +72,6 @@ class CPFItem(Packet):
         values = {field.name: getattr(payload, field.name) for field in payload_type._fields}
         return item_type(type_id=header.type_id, length=header.length, **values), remaining
 
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
 
 class CPF(ARRAY):
     def __init__(self, items=None):
@@ -102,10 +98,6 @@ class CPF(ARRAY):
             return cls(items), data
         _reject_trailing_bytes(data, cls)
         return cls(items), remaining
-
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
 
     def get_item(self, item_id):
         return next((item for item in self if item.type_id == item_id), None)

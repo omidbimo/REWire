@@ -65,10 +65,6 @@ class ObjectList(Packet):
             items.append(item)
         return cls(count, items), remaining
 
-    @classmethod
-    def dissect(cls, bstream):
-        return cls.unpack_prefix(bstream)
-
 
 class Object0x0002(CIPObjectCommon):
     class_id = 0x02

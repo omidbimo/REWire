@@ -60,8 +60,11 @@ class EncapsulationPacket(Packet):
         return header.pack() + payload
 
     @classmethod
-    def dissect(cls, bstream):
+    def unpack_prefix(cls, bstream, *, length=None):
         header, remaining = EncapsulationHeader.unpack_prefix(bstream)
+        size = EncapsulationHeader.wire_size + header.length
+        if length is not None and length != size:
+            raise ValueError(f"{cls.__name__}: expected length {size}, got {length}")
         payload, remaining = BYTES.unpack_prefix(remaining, length=header.length)
         return cls(header, payload), remaining
 

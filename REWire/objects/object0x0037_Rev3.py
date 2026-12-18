@@ -157,8 +157,8 @@ class FileDirectory(ARRAY):
                           for entry in self)
 
     @classmethod
-    def dissect(cls, bstream):
-        return super().dissect(bstream, dtype=FileDirectoryItem)
+    def unpack_prefix(cls, bstream, *, length=None):
+        return super().unpack_prefix(bstream, dtype=FileDirectoryItem, length=length)
 
 class FileTransferContext():
     def __init__(self):
@@ -221,7 +221,7 @@ class Object0x0037(CIPObjectCommon):
     def file_checksum(self, file_data):
         chk = 0
         for i in range(len(file_data)):
-            byte, file_data = USINT.dissect(file_data)
+            byte, file_data = USINT.unpack_prefix(file_data)
             chk += int(byte) # Convert to int to avoid UISNT overflow
         chk = (0x10000 - (chk & 0x0000FFFF)) & 0xFFFF
         return chk

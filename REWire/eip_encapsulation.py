@@ -562,18 +562,18 @@ def register_session_unpack_response(rsp_data, req_sender_context):
                 EncapsulationCommands.REGISTER_SESSION, header.command))
             continue
 
-        encap_rsp = RegisterSessionResponse.unpack(data)
+        if header.status != EncapsulationStatus.SUCCESS:
+            raise EncapsulationError(header.status)
 
-        if encap_rsp.status != EncapsulationStatus.SUCCESS:
-            raise EncapsulationError(encap_rsp.status)
-
-        if encap_rsp.sender_context != req_sender_context:
-            logger.warning("Unexpected sender context in response to RegisterSession request! " +
-                " expected:0x{:08X}, got:0x{:08X}".format(
-                req_sender_context, encap_rsp.sender_context))
+        if header.sender_context != req_sender_context:
+            logger.warning(
+                "Unexpected sender context in RegisterSession response. Expected %r, got %r",
+                req_sender_context, header.sender_context,
+            )
             continue
 
-        if encap_rsp.protocol_version != 1 and encap_rsp.option_flags != 0:
+        encap_rsp = RegisterSessionResponse.unpack(data)
+        if encap_rsp.protocol_version != 1 or encap_rsp.option_flags != 0:
             raise Exception("Unexpected register session response data! " +
                 "protocol version={}, option flags={}".format(
                     encap_rsp.protocol_version, encap_rsp.option_flags))

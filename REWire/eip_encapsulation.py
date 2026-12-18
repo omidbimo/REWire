@@ -1,3 +1,4 @@
+from dataclasses import dataclass
 from time import time, sleep, asctime, monotonic
 from typing import Literal, Tuple, Annotated
 import random
@@ -12,6 +13,11 @@ from .rw_watchdog import WatchdogTimer
 from .common_packet_format import (
     CPF,
     CPFId,
+    CPFItem,
+    CIPIdentityItem,
+    CIPSecurityItem,
+    EtherNetIPCapabilityItem,
+    EtherNetIPUsageItem,
     ConnectedAddressItem,
     ConnectedDataItem,
     NullAddressItem,
@@ -419,15 +425,36 @@ def list_services(socket_: RWSocket):
     return list_services_unpack_response(network_rsp, time_ref=t_send)
 
 
-def list_identity_unpack_response(rsp_data, time_ref):
-    """ Unpacks responses to a ListIdentity request.
-        param: bytes rsp_data: list of network responses in format of
-            [(data, sender_addr, timestamp),...]
-        param: time_ref: a time reference to calculate the response delay of
-               each server.
-        return: A list of tuples where each tuple holds the information of one device
-            [(ListIdentity_response, sender_addr(ip, port), response_delay(in seconds)), ...]
+@dataclass(frozen=True)
+class ListIdentityResult:
+    """One adapter reply to a ListIdentity request.
+
+    delay_seconds is the reply's local receive timestamp minus the time
+    recorded immediately after sending the request. It includes adapter
+    reply delays and depends on local receive timestamping.
     """
+
+    sender_address: tuple[str, int]
+    delay_seconds: float
+    identity: CIPIdentityItem
+    cpf_items: tuple[CPFItem, ...]
+
+    @property
+    def security(self) -> CIPSecurityItem | None:
+        return next((item for item in self.cpf_items if isinstance(item, CIPSecurityItem)), None)
+
+
+    @property
+    def capability(self) -> EtherNetIPCapabilityItem | None:
+        return next((item for item in self.cpf_items if isinstance(item, EtherNetIPCapabilityItem)), None)
+
+    @property
+    def usage(self) -> EtherNetIPUsageItem | None:
+        return next((item for item in self.cpf_items if isinstance(item, EtherNetIPUsageItem)), None)
+
+
+def list_identity_unpack_response(rsp_data, time_ref) -> list[ListIdentityResult]:
+    """Decode discovery replies and measure their delay from the send time."""
     discovered = []
     for data, sender_addr, timestamp in rsp_data:
 
@@ -438,9 +465,10 @@ def list_identity_unpack_response(rsp_data, time_ref):
                 " expected:0x{:02X}, got:0x{:02X}".format(
                     EncapsulationCommands.LIST_IDENTITY, header.command))
 
-            if header.status != 0x0000:
-                raise EncapsulationError(header.status)
             continue
+
+        if header.status != 0:
+            raise EncapsulationError(header.status)
 
         encap_rsp = ListIdentityResponse.unpack(data)
 
@@ -465,11 +493,17 @@ def list_identity_unpack_response(rsp_data, time_ref):
             logger.error("Invalid item in CPF packet!" +
                 "0x{:02X}".format(item.type_id))
 
-        discovered.append({"address":sender_addr, "cpf_items":identity_items, "delay":timestamp - time_ref})
+        identity = next((item for item in identity_items if isinstance(item, CIPIdentityItem)), None)
+        if identity is None:
+            logger.warning("Ignoring ListIdentity reply from %s without an identity item", sender_addr)
+            continue
+        discovered.append(ListIdentityResult(
+            sender_addr, timestamp - time_ref, identity, tuple(identity_items)
+        ))
     return discovered
 
 
-def list_identity(socket_: RWSocket, max_delay_ms=500):
+def list_identity(socket_: RWSocket, max_delay_ms=500) -> list[ListIdentityResult]:
     """
     Performs a send/receive cycle for the encapsulation command: 0x0063 (ListIdentity)
     over UDP and supports both unicast and broadcast
@@ -482,12 +516,7 @@ def list_identity(socket_: RWSocket, max_delay_ms=500):
            acceptable response delay. Note that this value may be adjusted by
            the scanner to match the requirements.
 
-    return: A list of dict objects containing the sender address info, response delay and a list of CPF items
-        [{"address": sender_addr(ip, port), "cpf_items": [ListIdentity items], "delay":response_delay}, ...]
-
-    Note: A list identity response may consist of several items:
-        Identity_item, Security_item, ...
-        see the common_packet_format module for more information on related item structures.
+    Returns one ListIdentityResult per reply containing an identity item.
     """
     reset_encapsulation_inactivity(socket_)
 

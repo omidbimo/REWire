@@ -43,7 +43,7 @@ class EncapsulationError(Exception):
         self.status = status
         super().__init__(
             "Encapsulation request received an unexpected Status: 0x{:08X}({})".format(
-            status, EncapsulationStatus.name(status)))
+            status, EncapsulationStatus(status).name))
 
 class CIPError(Exception):
     def __init__(self, GSC, ESC=[]):

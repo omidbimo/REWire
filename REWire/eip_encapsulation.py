@@ -452,28 +452,11 @@ class ListIdentityResult:
 def list_identity_unpack_response(rsp_data, time_ref) -> list[ListIdentityResult]:
     """Decode discovery replies and measure their delay from the send time."""
     discovered = []
-    for data, sender_addr, timestamp in rsp_data:
-
-        header, _ = EncapsulationHeader.unpack_prefix(data)
-
-        if header.command != EncapsulationCommands.LIST_IDENTITY:
-            logger.warning("Unexpected response to List Identity request!" +
-                " expected:0x{:02X}, got:0x{:02X}".format(
-                    EncapsulationCommands.LIST_IDENTITY, header.command))
-
-            continue
-
-        if header.status != 0:
-            raise EncapsulationError(header.status)
-
-        encap_rsp = ListIdentityResponse.unpack(data)
-
-        logger.debug("Received ListIdentity from {} with {:04.3f} sec delay.".format(
-            sender_addr, timestamp - time_ref))
-
-        # There might be several encap_data from multiple devices.
-        # Each Encapsulated data also possibly consists of multiple CPF items.
-        cpf = CPF.unpack(encap_rsp.encap_data)
+    for payload, sender_addr, delay in _discovery_replies(
+        rsp_data, EncapsulationCommands.LIST_IDENTITY, time_ref
+    ):
+        logger.debug("Received ListIdentity from %s with %.3f sec delay.", sender_addr, delay)
+        cpf = CPF.unpack(payload)
 
         identity_items = []
         for item in cpf:
@@ -494,7 +477,7 @@ def list_identity_unpack_response(rsp_data, time_ref) -> list[ListIdentityResult
             logger.warning("Ignoring ListIdentity reply from %s without an identity item", sender_addr)
             continue
         discovered.append(ListIdentityResult(
-            sender_addr, timestamp - time_ref, identity, tuple(identity_items)
+            sender_addr, delay, identity, tuple(identity_items)
         ))
     return discovered
 

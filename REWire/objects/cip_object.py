@@ -1,4 +1,5 @@
 import sys
+from types import SimpleNamespace
 
 import logging
 logging.basicConfig(level=logging.INFO,
@@ -12,58 +13,23 @@ __all__ = [
     'CIPObjectCommon',
     ]
 
-class Attributes():
-    pass
-
-class CIPObjectMeta(type):
-
-    def __new__(cls, name, bases, dict):
-
-        new_ = super().__new__(cls, name, bases, dict)
-
-        attr_info = {}
-        slots = []
-        cls_attributes = getattr(new_, '_class_attributes', None)
-
-        slots.append('class_attr')
-        slots.append('instance_attr')
-
-        slots.append('client')
-
-        dict['__slots__'] = slots
-
-        new_ = super().__new__(cls, name, bases, dict)
-
-        return new_
-
-class CIPObjectCommon(metaclass = CIPObjectMeta):
-    __slots__ = ()
+class CIPObjectCommon:
+    __slots__ = ("client", "class_attr", "instance_attr")
+    _class_attributes = ()
+    _instance_attributes = ()
 
     def __init__(self, client):
         self.client = client
-        self.class_attr = Attributes()
-        self.instance_attr = Attributes()
-
-        desc = getattr(self, '_class_attributes', None)
-        if desc is not None:
-            for item in desc:
-                setattr(self.class_attr, str(item[1]), item[2]())
-
-        desc = getattr(self, '_instance_attributes', None)
-        if desc is not None:
-            for item in desc:
-                setattr(self.instance_attr, str(item[1]), item[2]())
+        self.class_attr = SimpleNamespace(**{
+            attr.name: attr.dtype() for attr in self._class_attributes if attr.dtype is not None
+        })
+        self.instance_attr = SimpleNamespace(**{
+            attr.name: attr.dtype() for attr in self._instance_attributes if attr.dtype is not None
+        })
 
     def get_attr_type(self, instance_id, attribute_id):
-        attr_type = None
-        if instance_id == 0:
-            desc = getattr(self, '_class_attributes', None)
-        else:
-            desc = getattr(self, '_instance_attributes', None)
-        if desc is not None:
-            attr_type = next((attr[2] for attr in desc if attr[0] == attribute_id), None)
-
-        return attr_type
+        attributes = self._class_attributes if instance_id == 0 else self._instance_attributes
+        return next((attr.dtype for attr in attributes if attr.id == attribute_id), None)
 
     def get_attribute_single(self, instance_id, attribute_id):
         # Retrieving attribute's data type from type dictionary

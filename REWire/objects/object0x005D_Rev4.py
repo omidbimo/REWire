@@ -1,6 +1,6 @@
 from ..rw_packet import Field, Packet
 from ..cip_types import *
-from ..common    import CIPClassAttributes, Revision, CIPServiceId
+from ..common    import Attribute, CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum   import REnum
 from .cip_object import *
 
@@ -37,10 +37,10 @@ class Object0x005D(CIPObjectCommon):
     _class_attributes = CIPClassAttributes
 
     _instance_attributes = (
-        (1, 'state',                          USINT),
-        (2, 'security_profiles',              WORD),
-        (3, 'security_profiles_configured',   WORD),
-        (4, 'object_authorization',           ObjectAuthorization)
+        Attribute(1, 'state',                          USINT),
+        Attribute(2, 'security_profiles',              WORD),
+        Attribute(3, 'security_profiles_configured',   WORD),
+        Attribute(4, 'object_authorization',           ObjectAuthorization)
         )
 
     def get_attributes_all(self, instance_id):

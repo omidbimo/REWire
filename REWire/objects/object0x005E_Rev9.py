@@ -5,7 +5,7 @@ from os import urandom
 
 from ..rw_packet import Packet
 from ..cip_types import *
-from ..common import CIPClassAttributes, Revision, CIPServiceId
+from ..common import Attribute, CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum import REnum
 from ..tls_cipher_suites import *
 from .cip_object import *
@@ -216,30 +216,30 @@ class Object0x005E(CIPObjectCommon):
     services = Object0x005E_Services
 
     _class_attributes = CIPClassAttributes + (
-        (8, 'number_of_psks_supported', UINT),
-        (9, 'psk_usages_supported', BYTE),
+        Attribute(8, 'number_of_psks_supported', UINT),
+        Attribute(9, 'psk_usages_supported', BYTE),
         )
 
     _instance_attributes = (
-        (1,  'state',                                 USINT),
-        (2,  'capability_flags',                      DWORD),
-        (3,  'available_cipher_suites',               CipherSuites),
-        (4,  'allowed_cipher_suites',                 CipherSuites),
-        (5,  'preshared_keys',                        PreSharedKeys),
-        (6,  'active_device_certificates',            CertificatesPath),
-        (7,  'trusted_authorities',                   CertificatesPath),
-        (8,  'certificate_revocation_list',           CertificatesPath),
-        (9,  'verify_client_certificate',             BOOL),
-        (10, 'send_certificate_chain',                BOOL),
-        (11, 'check_expiration',                      BOOL),
-        (12, 'trusted_identities',                    CertificatesPath),
-        (13, 'pull_model_enable',                     BOOL),
-        (14, 'pull_model_status',                     UINT),
-        (15, 'dtls_timeout',                          UINT),
-        (16, 'udp_only_poicy',                        USINT),
-        (17, 'check_subject_alternative_name',        BOOL),
-        (18, 'available_originator_cipher_suites',    CipherSuites),
-        (19, 'allowed_originator_cipher_suites',      CipherSuites),
+        Attribute(1,  'state',                                 USINT),
+        Attribute(2,  'capability_flags',                      DWORD),
+        Attribute(3,  'available_cipher_suites',               CipherSuites),
+        Attribute(4,  'allowed_cipher_suites',                 CipherSuites),
+        Attribute(5,  'preshared_keys',                        PreSharedKeys),
+        Attribute(6,  'active_device_certificates',            CertificatesPath),
+        Attribute(7,  'trusted_authorities',                   CertificatesPath),
+        Attribute(8,  'certificate_revocation_list',           CertificatesPath),
+        Attribute(9,  'verify_client_certificate',             BOOL),
+        Attribute(10, 'send_certificate_chain',                BOOL),
+        Attribute(11, 'check_expiration',                      BOOL),
+        Attribute(12, 'trusted_identities',                    CertificatesPath),
+        Attribute(13, 'pull_model_enable',                     BOOL),
+        Attribute(14, 'pull_model_status',                     UINT),
+        Attribute(15, 'dtls_timeout',                          UINT),
+        Attribute(16, 'udp_only_poicy',                        USINT),
+        Attribute(17, 'check_subject_alternative_name',        BOOL),
+        Attribute(18, 'available_originator_cipher_suites',    CipherSuites),
+        Attribute(19, 'allowed_originator_cipher_suites',      CipherSuites),
         )
 
     def get_attributes_all(self, instance_id):

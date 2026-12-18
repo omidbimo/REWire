@@ -200,22 +200,22 @@ class Object0x0037(CIPObjectCommon):
     services = Object0x0037_Services
 
     _class_attributes = CIPClassAttributes + (
-        (32, "directory", FileDirectory),
+        Attribute(32, "directory", FileDirectory),
         )
 
     _instance_attributes = (
-        (1,  "state",                       USINT),
-        (2,  "instance_name",               STRINGI),
-        (3,  "file_format_version",         UINT),
-        (4,  "file_name",                   STRINGI),
-        (5,  "file_revision",               UINT),
-        (6,  "file_size",                   UDINT),
-        (7,  "file_checksum",               UINT),
-        (8,  "invocation_method",           USINT),
-        (9,  "file_save_parameters",        BYTE),
-        (10, "file_access_rule",            USINT),
-        (11, "file_encoding_format",        USINT),
-        (12, "transfer_session_timeout",    USINT),
+        Attribute(1,  "state",                       USINT),
+        Attribute(2,  "instance_name",               STRINGI),
+        Attribute(3,  "file_format_version",         UINT),
+        Attribute(4,  "file_name",                   STRINGI),
+        Attribute(5,  "file_revision",               UINT),
+        Attribute(6,  "file_size",                   UDINT),
+        Attribute(7,  "file_checksum",               UINT),
+        Attribute(8,  "invocation_method",           USINT),
+        Attribute(9,  "file_save_parameters",        BYTE),
+        Attribute(10, "file_access_rule",            USINT),
+        Attribute(11, "file_encoding_format",        USINT),
+        Attribute(12, "transfer_session_timeout",    USINT),
         )
 
     def file_checksum(self, file_data):

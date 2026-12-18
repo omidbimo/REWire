@@ -1,6 +1,6 @@
 from ..rw_packet import Packet
 from ..cip_types import *
-from ..common import CIPServiceId, CIPClassAttributes
+from ..common import Attribute, CIPServiceId, CIPClassAttributes
 from .cip_object import CIPObjectCommon
 
 class Object0x00F5_Services(CIPServiceId):
@@ -14,21 +14,21 @@ class Object0x00F5(CIPObjectCommon):
     _class_attributes = CIPClassAttributes
 
     _instance_attributes = (
-        (1, 'status',                   DWORD),
-        (2, 'configuration_capibility', DWORD),
-        (3, 'configuration_control',    DWORD),
-        (4, 'physical_link_object',     BYTES),
-        (5, 'interface_configuration',       ),
-        (6, 'host_name',                STRING),
-        (7, 'safety_network_number',    BYTES),
-        (8, 'ttl_value',                USINT),
-        (9,  'mcast_config',              ),
-        (10, 'select_acd',                BOOL),
-        (11, 'last_conflict_detected',                ),
-        (12, 'ethernetip_quickconnect',   BOOL),
-        (13, 'encapsulation_inactivity_timeout',   UINT),
-        (14, 'iana_port_admin',          ),
-        (15, 'iana_protocol_admin',          ),
-        (16, 'active_tcp_connections',       UINT   ),
-        (17, 'non_cip_encapsulation_messages_per_second', UDINT),
+        Attribute(1, 'status',                   DWORD),
+        Attribute(2, 'configuration_capibility', DWORD),
+        Attribute(3, 'configuration_control',    DWORD),
+        Attribute(4, 'physical_link_object',     BYTES),
+        Attribute(5, 'interface_configuration', None),
+        Attribute(6, 'host_name',                STRING),
+        Attribute(7, 'safety_network_number',    BYTES),
+        Attribute(8, 'ttl_value',                USINT),
+        Attribute(9,  'mcast_config', None),
+        Attribute(10, 'select_acd',                BOOL),
+        Attribute(11, 'last_conflict_detected', None),
+        Attribute(12, 'ethernetip_quickconnect',   BOOL),
+        Attribute(13, 'encapsulation_inactivity_timeout',   UINT),
+        Attribute(14, 'iana_port_admin', None),
+        Attribute(15, 'iana_protocol_admin', None),
+        Attribute(16, 'active_tcp_connections',       UINT   ),
+        Attribute(17, 'non_cip_encapsulation_messages_per_second', UDINT),
         )

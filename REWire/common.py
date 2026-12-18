@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from .rw_packet import Field, Packet
 from .rw_enum import REnum
 from .cip_types import *
@@ -231,12 +233,21 @@ class Revision(Packet):
         return '{}.{}'.format(self.major, self.minor)
 
 
+@dataclass(frozen=True)
+class Attribute:
+    """The ID, name, and data type of a CIP object attribute."""
+
+    id: int
+    name: str
+    dtype: type | None
+
+
 CIPClassAttributes = (
-    (1, 'revision',                   UINT),
-    (2, 'max_instamce',               UINT),
-    (3, 'number_of_instances',        UINT),
-    (4, 'attribute_list',             AttributeList),
-    (5, 'service_list',               ServiceList),
-    (6, 'max_class_attribute_id',     UINT),
-    (7, 'max_instamce_attribute_id',  UINT),
+    Attribute(1, 'revision',                   UINT),
+    Attribute(2, 'max_instamce',               UINT),
+    Attribute(3, 'number_of_instances',        UINT),
+    Attribute(4, 'attribute_list',             AttributeList),
+    Attribute(5, 'service_list',               ServiceList),
+    Attribute(6, 'max_class_attribute_id',     UINT),
+    Attribute(7, 'max_instamce_attribute_id',  UINT),
     )

@@ -1,7 +1,7 @@
 from ..rw_packet import _split_prefix, _reject_trailing_bytes
 from ..rw_packet import Field, Packet
 from ..cip_types import *
-from ..common import CIPClassAttributes, Revision, CIPServiceId
+from ..common import Attribute, CIPClassAttributes, Revision, CIPServiceId
 from ..rw_enum import REnum
 from .cip_object import *
 
@@ -62,17 +62,17 @@ class Object0x005F(CIPObjectCommon):
     services = Object0x005F_Services
 
     _class_attributes = CIPClassAttributes + (
-        (8,  'capability_flags', DWORD),
-        (9,  'certificate_list', CertificateList),
-        (10, 'certificate_encodings_flag', DWORD),
+        Attribute(8,  'capability_flags', DWORD),
+        Attribute(9,  'certificate_list', CertificateList),
+        Attribute(10, 'certificate_encodings_flag', DWORD),
         )
 
     _instance_attributes = (
-        (1, 'name',                 SHORT_STRING),
-        (2, 'state',                USINT),
-        (3, 'device_certificate',   CertificateStatusAndPath),
-        (4, 'ca_certificate',       CertificateStatusAndPath),
-        (5, 'certificate_encoding', USINT),
+        Attribute(1, 'name',                 SHORT_STRING),
+        Attribute(2, 'state',                USINT),
+        Attribute(3, 'device_certificate',   CertificateStatusAndPath),
+        Attribute(4, 'ca_certificate',       CertificateStatusAndPath),
+        Attribute(5, 'certificate_encoding', USINT),
         )
 
     def get_attributes_all(self, instance_id):

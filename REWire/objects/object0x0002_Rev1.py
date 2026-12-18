@@ -75,10 +75,10 @@ class Object0x0002(CIPObjectCommon):
     _class_attributes = CIPClassAttributes
 
     _instance_attributes = (
-        (1,  "object_list",         ObjectList),
-        (2,  "number_available",    UINT),
-        (3,  "number_active",       UINT),
-        (4,  "active_connections",  ARRAY),
+        Attribute(1,  "object_list",         ObjectList),
+        Attribute(2,  "number_available",    UINT),
+        Attribute(3,  "number_active",       UINT),
+        Attribute(4,  "active_connections",  ARRAY),
         )
 
     def send_receive_fragment(self, embedded_service_id, embedded_class_id,

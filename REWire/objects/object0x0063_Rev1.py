@@ -15,15 +15,15 @@ class Object0x0063(CIPObjectCommon):
     services = Object0x0063_Services
 
     _class_attributes = CIPClassAttributes + (
-        (8, "ingress_rules_tcp_ports_supported", BYTES),
-        (9, "ingress_rules_udp_ports_supported", BYTES),
-        (10, "max_buffer_size_for_rules",        UDINT),
-        (11, "rules_change_count",               UDINT),
+        Attribute(8, "ingress_rules_tcp_ports_supported", BYTES),
+        Attribute(9, "ingress_rules_udp_ports_supported", BYTES),
+        Attribute(10, "max_buffer_size_for_rules",        UDINT),
+        Attribute(11, "rules_change_count",               UDINT),
         )
 
     _instance_attributes = (
-        (1, "ingress_rules", BYTES),
-        (2, "egress_rules", BYTES),
+        Attribute(1, "ingress_rules", BYTES),
+        Attribute(2, "egress_rules", BYTES),
         )
 
     def get_attributes_all(self, instance_id):
